@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private Jet Charter | Pleasure Empire</title>
+  <meta name="description" content="Charter a light, midsize, heavy or ultra-long-range private jet with an instant price estimate and wheels-up in as little as four hours.">
+  <meta name="theme-color" content="#0c241c">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="jets">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-header></header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="hero-media"><img src="assets/img/jet-sunset.avif" alt="A private business jet parked on the apron beneath mountains at sunset" fetchpriority="high"></div>
+      <div class="container">
+        <p class="crumbs"><a href="index.html">Home</a> / Private Jets</p>
+        <p class="eyebrow reveal">Private Jet Charter</p>
+        <h1 class="reveal d1">Your schedule. <em>Your</em> aircraft.</h1>
+        <p class="lead reveal d2">Over 7,000 safety-audited aircraft worldwide. Board from a private terminal fifteen minutes before departure, with no queues and nobody else on board.</p>
+      </div>
+    </section>
+
+    <section class="section" id="quote" style="scroll-margin-top:90px">
+      <div class="container split" style="align-items:start">
+        <div class="reveal">
+          <p class="eyebrow">Instant Estimate</p>
+          <h2>Price your <em>flight</em></h2>
+          <p class="lead">Choose a route and aircraft to see an all-in estimate. Your charter manager confirms the exact tail number and crew within the hour.</p>
+          <div class="grid grid-2" style="margin-top:40px">
+            <div class="feature"><h4>4-hour call-out</h4><p>Wheels-up in as little as four hours from confirmation.</p></div>
+            <div class="feature"><h4>ARGUS &amp; Wyvern audited</h4><p>Every operator meets the industry's top safety standards.</p></div>
+            <div class="feature"><h4>Catering to taste</h4><p>Menus from your favourite restaurant, served on board.</p></div>
+            <div class="feature"><h4>Pets welcome</h4><p>They travel in the cabin with you.</p></div>
+          </div>
+        </div>
+
+        <form class="quote-panel reveal d1" id="jet-form" novalidate>
+          <div class="field"><span class="label">Trip</span>
+            <div class="segmented" id="jf-trip" role="group" aria-label="Trip type">
+              <button type="button" data-trip="oneway" aria-pressed="true">One way</button>
+              <button type="button" data-trip="return" aria-pressed="false">Return</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label for="jf-from">From</label><select id="jf-from"></select></div>
+            <div class="field"><label for="jf-to">To</label><select id="jf-to"></select></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label for="jf-date">Departure</label><input id="jf-date" type="date" data-offset="14"></div>
+            <div class="field" id="jf-return-wrap" hidden><label for="jf-return">Return</label><input id="jf-return" type="date" data-offset="21"></div>
+          </div>
+          <div class="field"><span class="label">Passengers</span>
+            <div class="stepper" id="jf-pax" data-min="1" data-max="17" role="group" aria-label="Passengers">
+              <button type="button" data-step="down" aria-label="Fewer passengers">−</button><output aria-live="polite" value="4">4</output><button type="button" data-step="up" aria-label="More passengers">+</button>
+            </div>
+          </div>
+          <div class="field"><span class="label">Aircraft category</span>
+            <div class="segmented" id="jf-cat" role="group" aria-label="Aircraft category"></div>
+          </div>
+          <div class="estimate">
+            <div><span class="label">Estimated total</span><p class="small muted" style="margin:4px 0 0" id="jf-note" aria-live="polite"></p></div>
+            <div class="price"><span class="amt" id="jf-estimate">—</span></div>
+          </div>
+          <button class="btn btn-gold btn-block" id="jf-book" type="submit">Book this Charter <span class="arrow">→</span></button>
+          <p class="small muted center" style="margin:12px 0 0">Includes crew, fuel, landing fees and federal excise tax</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="section bg-tint" aria-labelledby="fleet-title">
+      <div class="container">
+        <div class="section-head">
+          <div><p class="eyebrow">The Fleet</p><h2 id="fleet-title">Choose your <em>cabin</em></h2></div>
+          <p class="lead">From a nimble light jet for a weekend in Nice to an ultra-long-range flagship for Sydney non-stop.</p>
+        </div>
+        <div id="fleet"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container narrow">
+        <div class="center"><p class="eyebrow">Questions</p><h2>Charter, <em>explained</em></h2></div>
+        <div class="faq" style="margin-top:40px">
+          <details><summary>How quickly can I fly?</summary><p>Most domestic and European flights can be wheels-up within four hours of confirmation. For long-haul flights, allow eight to twelve hours for crew positioning and permits.</p></details>
+          <details><summary>What's included in the price?</summary><p>Your estimate includes the aircraft, crew, fuel, landing and handling fees, and applicable taxes. De-icing, international catering and overnight crew costs are quoted separately where they apply.</p></details>
+          <details><summary>Can I bring my pet?</summary><p>Yes. Pets travel in the cabin on almost every aircraft. Tell us when you book and we'll arrange any veterinary paperwork needed at your destination.</p></details>
+          <details><summary>What is your cancellation policy?</summary><p>Cancel free of charge up to 72 hours before departure. Inside 72 hours, operator cancellation terms apply, and we always try to resell the flight as an empty leg on your behalf.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-footer></footer>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pages.js"></script>
+</body>
+</html>

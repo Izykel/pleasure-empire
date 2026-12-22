@@ -1,0 +1,483 @@
+{
+  "tours": [
+    {
+      "id": "red-sea-overwater",
+      "title": "Red Sea Overwater Sanctuary",
+      "region": "Middle East",
+      "type": "Island",
+      "place": "Red Sea, Saudi Arabia",
+      "image": "assets/img/red-sea.webp",
+      "nights": 6,
+      "price": 14800,
+      "tag": "New for 2027",
+      "summary": "Live in sculpted pearl-like villas on the water, set above one of the last untouched coral reefs on earth.",
+      "highlights": [
+        "Overwater pearl villa with private deck",
+        "Guided reef dives with a marine biologist",
+        "Desert dune supper under the stars"
+      ],
+      "itinerary": [
+        "Private arrival by seaplane and villa welcome",
+        "Lagoon snorkel and spa ritual",
+        "Sunrise dive on the outer reef",
+        "Desert excursion and Bedouin dinner",
+        "Yacht day to the sandbank islands",
+        "Free day: wellness and slow living",
+        "Departure transfer"
+      ],
+      "includes": [
+        "Seaplane transfers",
+        "Full board",
+        "Butler service",
+        "2 reef dives",
+        "Spa credit"
+      ]
+    },
+    {
+      "id": "maldives-atolls",
+      "title": "Maldives Private Atoll Escape",
+      "region": "Asia",
+      "type": "Island",
+      "place": "Baa Atoll, Maldives",
+      "image": "assets/img/maldives.jpg",
+      "nights": 7,
+      "price": 12650,
+      "tag": "Most booked",
+      "summary": "A string of sandbanks and lagoons, a villa on the reef edge and days paced by the tide.",
+      "highlights": [
+        "Private sandbank picnic",
+        "Manta snorkelling with a naturalist",
+        "Sunset dhoni cruise with champagne"
+      ],
+      "itinerary": [
+        "Arrival in Malé and seaplane to the atoll",
+        "House reef and lagoon",
+        "Manta point excursion",
+        "Private sandbank lunch",
+        "Spa and in-villa dining",
+        "Sunset dhoni cruise",
+        "Leisure day",
+        "Departure"
+      ],
+      "includes": [
+        "Seaplane transfers",
+        "Half board",
+        "Private host",
+        "Sandbank picnic",
+        "Daily yoga"
+      ]
+    },
+    {
+      "id": "lake-como-villas",
+      "title": "Lake Como Villa & Riva Days",
+      "region": "Europe",
+      "type": "Culture",
+      "place": "Lombardy, Italy",
+      "image": "assets/img/lake-como.webp",
+      "nights": 5,
+      "price": 9400,
+      "summary": "Belle Époque villas, a private Riva on call and long lunches in hillside villages.",
+      "highlights": [
+        "Private Riva boat for the week",
+        "After-hours visit to Villa del Balbianello",
+        "Cooking class with a family of chefs"
+      ],
+      "itinerary": [
+        "Chauffeured arrival from Milan",
+        "Bellagio by private boat",
+        "Villa gardens after hours",
+        "Hillside cooking class",
+        "Free day on the water",
+        "Departure"
+      ],
+      "includes": [
+        "Chauffeur transfers",
+        "Breakfast daily",
+        "Private boat",
+        "2 curated dinners"
+      ]
+    },
+    {
+      "id": "ha-long-bay",
+      "title": "Ha Long Bay by Private Junk",
+      "region": "Asia",
+      "type": "Cruise",
+      "place": "Quảng Ninh, Vietnam",
+      "image": "assets/img/ha-long-bay.webp",
+      "nights": 4,
+      "price": 6900,
+      "summary": "Cruise the limestone karsts aboard a private junk, with kayaks, caves and dinner served on deck.",
+      "highlights": [
+        "Exclusive-use heritage junk",
+        "Kayaking through hidden lagoons",
+        "Tai chi at sunrise on the sundeck"
+      ],
+      "itinerary": [
+        "Hanoi welcome and transfer to the bay",
+        "Lan Ha Bay and floating villages",
+        "Hidden lagoons by kayak",
+        "Sung Sot cave and seafood lunch",
+        "Return to Hanoi"
+      ],
+      "includes": [
+        "Private junk",
+        "All meals on board",
+        "English-speaking guide",
+        "Kayaks"
+      ]
+    },
+    {
+      "id": "great-barrier-reef",
+      "title": "Great Barrier Reef Island Retreat",
+      "region": "Oceania",
+      "type": "Island",
+      "place": "Queensland, Australia",
+      "image": "assets/img/great-barrier-reef.webp",
+      "nights": 6,
+      "price": 11200,
+      "summary": "Fly over Heart Reef, dive the outer reef and stay on an island where few others do.",
+      "highlights": [
+        "Helicopter flight over Heart Reef",
+        "Private outer-reef charter",
+        "Rainforest walk in the Daintree"
+      ],
+      "itinerary": [
+        "Arrival in Cairns and island flight",
+        "Island at leisure",
+        "Heart Reef by helicopter",
+        "Outer-reef dive charter",
+        "Daintree rainforest day",
+        "Leisure and spa",
+        "Departure"
+      ],
+      "includes": [
+        "Light aircraft transfers",
+        "All-inclusive dining",
+        "Helicopter flight",
+        "Reef charter"
+      ]
+    },
+    {
+      "id": "nanga-parbat",
+      "title": "Fairy Meadows & Nanga Parbat",
+      "region": "Asia",
+      "type": "Adventure",
+      "place": "Gilgit-Baltistan, Pakistan",
+      "image": "assets/img/nanga-parbat.webp",
+      "nights": 8,
+      "price": 7800,
+      "tag": "Expedition",
+      "summary": "A guided Himalayan journey to the meadows below the world's ninth-highest peak, in comfort.",
+      "highlights": [
+        "Heli-assisted access to the meadows",
+        "Luxury tented camp below the peak",
+        "Base camp trek with a senior mountain guide"
+      ],
+      "itinerary": [
+        "Islamabad arrival",
+        "Scenic flight to Gilgit",
+        "Karakoram Highway to Raikot",
+        "Fairy Meadows camp",
+        "Beyal camp trek",
+        "Nanga Parbat base camp",
+        "Rest day at camp",
+        "Return to Gilgit",
+        "Departure from Islamabad"
+      ],
+      "includes": [
+        "Domestic flights",
+        "Expedition team",
+        "Luxury camping",
+        "All meals"
+      ]
+    },
+    {
+      "id": "costa-rica-rainforest",
+      "title": "Costa Rica Cloud Forest & Coast",
+      "region": "Americas",
+      "type": "Wildlife",
+      "place": "Monteverde & Guanacaste",
+      "image": "assets/img/costa-rica.jpg",
+      "nights": 7,
+      "price": 8350,
+      "summary": "Toucans in the cloud forest, hanging bridges and a Pacific villa to finish.",
+      "highlights": [
+        "Private naturalist for the whole trip",
+        "Night walk in the cloud forest",
+        "Pacific villa with an infinity pool"
+      ],
+      "itinerary": [
+        "San José arrival",
+        "Arenal volcano and hot springs",
+        "Hanging bridges and birding",
+        "Monteverde cloud forest",
+        "Night wildlife walk",
+        "Transfer to Guanacaste",
+        "Beach and villa",
+        "Departure"
+      ],
+      "includes": [
+        "Private naturalist",
+        "4x4 transfers",
+        "Breakfast & dinner",
+        "All park fees"
+      ]
+    },
+    {
+      "id": "ha-long-heritage",
+      "title": "Northern Vietnam Heritage Journey",
+      "region": "Asia",
+      "type": "Culture",
+      "place": "Hanoi, Ha Long & Sapa",
+      "image": "assets/img/ha-long-bay-2.jpg",
+      "nights": 9,
+      "price": 9850,
+      "summary": "Hanoi's old quarter, a night on the bay and the rice terraces of Sapa.",
+      "highlights": [
+        "Street-food evening with a chef",
+        "Overnight on Ha Long Bay",
+        "Terraced valleys of Sapa"
+      ],
+      "itinerary": [
+        "Hanoi arrival",
+        "Old Quarter and temples",
+        "Chef-led street food",
+        "Ha Long Bay cruise",
+        "Return to Hanoi",
+        "Rail to Sapa",
+        "Terraces and villages",
+        "Hill-tribe markets",
+        "Return to Hanoi",
+        "Departure"
+      ],
+      "includes": [
+        "Private guide",
+        "Boutique hotels",
+        "Cruise",
+        "Train cabin"
+      ]
+    }
+  ],
+  "hotels": [
+    {
+      "id": "skyline-suite-ny",
+      "name": "The Aurelian Tower",
+      "place": "Midtown Manhattan, New York",
+      "image": "assets/img/suite-manhattan.webp",
+      "rating": 5,
+      "tag": "City",
+      "summary": "A sky suite fifty floors up, with Central Park outside the window.",
+      "amenities": [
+        "Skyline views",
+        "Private butler",
+        "Spa & pool",
+        "Chauffeur on request"
+      ],
+      "rooms": [
+        {
+          "name": "Deluxe King, Park View",
+          "price": 1450
+        },
+        {
+          "name": "Sky Suite",
+          "price": 3200
+        },
+        {
+          "name": "Presidential Residence",
+          "price": 9800
+        }
+      ]
+    },
+    {
+      "id": "cliffside-ocean",
+      "name": "Casa Verdemar",
+      "place": "Pacific Coast, Costa Rica",
+      "image": "assets/img/suite-ocean.jpg",
+      "rating": 5,
+      "tag": "Coastal",
+      "summary": "Light-filled ocean suites on the cliff edge, with terraces over the Pacific.",
+      "amenities": [
+        "Ocean terrace",
+        "Infinity pool",
+        "Farm-to-table dining",
+        "Yoga pavilion"
+      ],
+      "rooms": [
+        {
+          "name": "Ocean Junior Suite",
+          "price": 890
+        },
+        {
+          "name": "Cliff Suite with Terrace",
+          "price": 1380
+        },
+        {
+          "name": "Two-Bedroom Villa",
+          "price": 2650
+        }
+      ]
+    },
+    {
+      "id": "beach-glass-villa",
+      "name": "Sereno Beach House",
+      "place": "Andaman Coast, Thailand",
+      "image": "assets/img/suite-beach.avif",
+      "rating": 5,
+      "tag": "Beach",
+      "summary": "Floor-to-ceiling glass and the sea at the foot of your bed. Wake up to the tide.",
+      "amenities": [
+        "Beachfront",
+        "Private plunge pool",
+        "Spa pavilion",
+        "Kids' club"
+      ],
+      "rooms": [
+        {
+          "name": "Beachfront Pool Villa",
+          "price": 1150
+        },
+        {
+          "name": "Glass Pavilion Suite",
+          "price": 1720
+        },
+        {
+          "name": "Residence (3 bedrooms)",
+          "price": 4400
+        }
+      ]
+    },
+    {
+      "id": "pearl-villas-red-sea",
+      "name": "Pearl Lagoon Resort",
+      "place": "Red Sea, Saudi Arabia",
+      "image": "assets/img/red-sea.webp",
+      "rating": 5,
+      "tag": "Overwater",
+      "summary": "Overwater villas shaped like pearls, set above a protected coral reef.",
+      "amenities": [
+        "Overwater villa",
+        "Dive centre",
+        "Desert excursions",
+        "Butler service"
+      ],
+      "rooms": [
+        {
+          "name": "Overwater Pearl Villa",
+          "price": 2400
+        },
+        {
+          "name": "Lagoon Pearl Villa",
+          "price": 2950
+        },
+        {
+          "name": "Royal Pearl Residence",
+          "price": 7600
+        }
+      ]
+    },
+    {
+      "id": "como-lakefront",
+      "name": "Villa Ortensia Lago",
+      "place": "Bellagio, Lake Como",
+      "image": "assets/img/lake-como.webp",
+      "rating": 5,
+      "tag": "Lakefront",
+      "summary": "A nineteenth-century lakeside palazzo with a private dock and terraced gardens.",
+      "amenities": [
+        "Private dock",
+        "Michelin-starred dining",
+        "Heated lake pool",
+        "Gardens"
+      ],
+      "rooms": [
+        {
+          "name": "Lake View Classic",
+          "price": 980
+        },
+        {
+          "name": "Junior Suite with Balcony",
+          "price": 1640
+        },
+        {
+          "name": "Palazzo Suite",
+          "price": 3900
+        }
+      ]
+    },
+    {
+      "id": "atoll-reef-villa",
+      "name": "Saffa Reef Atoll",
+      "place": "Baa Atoll, Maldives",
+      "image": "assets/img/maldives.jpg",
+      "rating": 5,
+      "tag": "Island",
+      "summary": "A private island resort on a UNESCO biosphere reserve, with forty villas in all.",
+      "amenities": [
+        "Reef villas",
+        "Seaplane transfer",
+        "Overwater spa",
+        "Marine lab"
+      ],
+      "rooms": [
+        {
+          "name": "Beach Villa with Pool",
+          "price": 1890
+        },
+        {
+          "name": "Overwater Reef Villa",
+          "price": 2750
+        },
+        {
+          "name": "Island Residence",
+          "price": 8900
+        }
+      ]
+    }
+  ],
+  "jets": [
+    {
+      "id": "light",
+      "name": "Light Jet",
+      "model": "Phenom 300E class",
+      "image": "assets/img/jet-clouds.jpg",
+      "seats": 7,
+      "range": 2010,
+      "speed": 450,
+      "rate": 5200,
+      "summary": "Fast and agile. Ideal for short regional hops and smaller airfields."
+    },
+    {
+      "id": "midsize",
+      "name": "Super-Midsize",
+      "model": "Challenger 350 class",
+      "image": "assets/img/jet-sunset.avif",
+      "seats": 9,
+      "range": 3200,
+      "speed": 470,
+      "rate": 8400,
+      "summary": "Coast-to-coast range with a stand-up cabin and a full galley."
+    },
+    {
+      "id": "heavy",
+      "name": "Heavy Jet",
+      "model": "Falcon 8X class",
+      "image": "assets/img/jet-clouds.jpg",
+      "seats": 14,
+      "range": 6450,
+      "speed": 488,
+      "rate": 12900,
+      "summary": "Transatlantic range, a private stateroom and a dedicated flight attendant."
+    },
+    {
+      "id": "ulr",
+      "name": "Ultra Long Range",
+      "model": "Global 7500 class",
+      "image": "assets/img/jet-sunset.avif",
+      "seats": 17,
+      "range": 7700,
+      "speed": 516,
+      "rate": 17600,
+      "summary": "Four living spaces, a master suite and non-stop to almost anywhere."
+    }
+  ]
+}

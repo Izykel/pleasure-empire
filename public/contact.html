@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact | Pleasure Empire</title>
+  <meta name="description" content="Speak to a Pleasure Empire travel designer. Our concierge is available 24/7 from London, New York and Dubai.">
+  <meta name="theme-color" content="#0c241c">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="contact">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-header></header>
+
+  <main id="main">
+    <section class="page-hero" style="min-height:60vh">
+      <div class="hero-media"><img src="assets/img/ha-long-bay.webp" alt="Limestone islands rising from the calm water of Ha Long Bay" fetchpriority="high"></div>
+      <div class="container">
+        <p class="crumbs"><a href="index.html">Home</a> / Contact</p>
+        <p class="eyebrow reveal">Contact</p>
+        <h1 class="reveal d1">We'd love to <em>hear from you</em></h1>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container split" style="align-items:start">
+        <div class="reveal">
+          <p class="lead">Tell us a little about the trip you have in mind. A travel designer will reply within two hours, any time of day.</p>
+          <div class="contact-card"><span class="label">Call us, 24/7</span><a href="tel:+18005550199">+1 800 555 0199</a></div>
+          <div class="contact-card"><span class="label">Email</span><a href="mailto:concierge@pleasureempire.travel">concierge@pleasureempire.travel</a></div>
+          <div class="contact-card"><span class="label">Charter desk</span><a href="tel:+18005550177">+1 800 555 0177</a></div>
+          <div class="grid grid-3" style="margin-top:20px">
+            <div><span class="label">London</span><p class="small muted" style="margin-top:8px">14 Mount Row<br>Mayfair, W1K 3SG</p></div>
+            <div><span class="label">New York</span><p class="small muted" style="margin-top:8px">720 Fifth Avenue<br>New York, NY 10019</p></div>
+            <div><span class="label">Dubai</span><p class="small muted" style="margin-top:8px">Gate Village 4<br>DIFC, Dubai</p></div>
+          </div>
+        </div>
+
+        <div class="panel reveal d1" id="contact-panel" style="box-shadow:var(--shadow)">
+          <form id="contact-form" novalidate>
+            <h3>Plan with a designer</h3>
+            <div class="form-row">
+              <div class="field"><label for="ct-name">Full name</label><input id="ct-name" autocomplete="name" data-validate="required"><span class="error">Please tell us your name.</span></div>
+              <div class="field"><label for="ct-email">Email</label><input id="ct-email" type="email" autocomplete="email" data-validate="required email"><span class="error">Please enter a valid email.</span></div>
+            </div>
+            <div class="form-row">
+              <div class="field"><label for="ct-phone">Phone <span style="text-transform:none;letter-spacing:0">(optional)</span></label><input id="ct-phone" type="tel" autocomplete="tel"></div>
+              <div class="field"><label for="ct-topic">Interested in</label>
+                <select id="ct-topic"><option>A bespoke journey</option><option>Private jet charter</option><option>First / Business flights</option><option>Hotel or villa</option><option>An existing booking</option><option>Something else</option></select></div>
+            </div>
+            <div class="form-row">
+              <div class="field"><label for="ct-when">Approximate dates</label><input id="ct-when" placeholder="e.g. Late March, 10 nights"></div>
+              <div class="field"><label for="ct-budget">Budget per person</label>
+                <select id="ct-budget"><option>$5,000 – $10,000</option><option selected>$10,000 – $25,000</option><option>$25,000 – $50,000</option><option>$50,000+</option></select></div>
+            </div>
+            <div class="field"><label for="ct-msg">Tell us more</label><textarea id="ct-msg" data-validate="required" placeholder="Who's travelling, what you love, what you'd rather avoid…"></textarea><span class="error">Please add a short message.</span></div>
+            <label class="check"><input type="checkbox" id="ct-consent" data-validate="required"><span>I agree to Pleasure Empire processing my details to reply to this enquiry, as described in the <a class="link" style="font-size:11px" href="legal.html#privacy">Privacy Policy</a>.</span></label>
+            <button class="btn btn-block" type="submit">Send Enquiry <span class="arrow">→</span></button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="section bg-tint">
+      <div class="container narrow">
+        <div class="center"><p class="eyebrow">Good to Know</p><h2>Frequently <em>asked</em></h2></div>
+        <div class="faq" style="margin-top:40px">
+          <details><summary>Is there a fee for planning?</summary><p>No. Our design service is free for every booked journey. For very complex itineraries we may ask for a refundable planning deposit, which is taken off your final invoice.</p></details>
+          <details><summary>How far in advance should I book?</summary><p>For peak season in the Maldives, Lake Como or the Red Sea, three to six months ahead is ideal. Private jets and many hotels can be arranged within days, or even hours.</p></details>
+          <details><summary>Is my booking financially protected?</summary><p>Yes. We are ATOL protected and IATA accredited, and client money is held in a dedicated trust account until you travel.</p></details>
+          <details><summary>Can you arrange visas and travel documents?</summary><p>Our concierge can guide you through visa requirements and arrange expedited services through our partners where available.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-footer></footer>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const { $, validate, esc, toast } = PE;
+      const f = $("#contact-form");
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (!validate(f)) { if (!$("#ct-consent").checked) toast("Please tick the consent box so we can reply."); return; }
+        const btn = $("button[type=submit]", f); btn.disabled = true;
+        try {
+          await PE.api("/api/enquiries", { method: "POST", body: {
+            name: $("#ct-name").value, email: $("#ct-email").value, phone: $("#ct-phone").value, topic: $("#ct-topic").value,
+            dates: $("#ct-when").value, budget: $("#ct-budget").value, message: $("#ct-msg").value, consent: $("#ct-consent").checked } });
+        } catch (err) { toast(err.message); btn.disabled = false; return; }
+        const name = $("#ct-name").value.trim().split(" ")[0];
+        $("#contact-panel").innerHTML = '<div class="confirm" style="padding:40px 0">' +
+          '<div class="seal"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 21l7 7 14-15"/></svg></div>' +
+          '<h3 style="font-size:36px">Thank you, <em>' + esc(name) + '</em></h3>' +
+          '<p class="muted">Your enquiry has reached our travel design team. Expect a personal reply at <strong>' + esc($("#ct-email").value.trim()) + '</strong> within two hours.</p>' +
+          '<a class="btn btn-ghost" href="vacations.html">Browse Journeys Meanwhile</a></div>';
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pleasure Empire | Private Journeys, Jets &amp; Luxury Hotels</title>
+  <meta name="description" content="Pleasure Empire designs private journeys, charters private jets, books First and Business Class flights and reserves the world's finest hotel suites.">
+  <meta name="theme-color" content="#0c241c">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-header></header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" aria-label="Introduction">
+      <div class="hero-media"><img src="assets/img/red-sea.webp" alt="Pearl-shaped overwater villas curving across a turquoise lagoon at sunset on the Red Sea" fetchpriority="high"></div>
+      <div class="container hero-content">
+        <p class="eyebrow reveal">Private Travel House · Est. 2009</p>
+        <h1 class="reveal d1">The world, <em>privately</em> arranged.</h1>
+        <p class="lead reveal d2">Bespoke journeys, private jet charters, First Class flights and the finest suites on earth, all arranged by one dedicated travel designer.</p>
+        <div class="hero-ctas reveal d3">
+          <a class="btn btn-gold" href="vacations.html">Book a Journey <span class="arrow">→</span></a>
+          <a class="btn btn-light" href="private-jets.html">Charter a Jet</a>
+        </div>
+      </div>
+      <span class="scroll-cue" aria-hidden="true">Scroll</span>
+    </section>
+
+    <!-- SEARCH -->
+    <div class="container">
+      <div class="search-bar reveal" id="search">
+        <div class="search-tabs" role="tablist" aria-label="Search type">
+          <button class="search-tab" role="tab" aria-selected="true" aria-controls="sp-journeys" id="st-journeys">Journeys</button>
+          <button class="search-tab" role="tab" aria-selected="false" aria-controls="sp-jets" id="st-jets" tabindex="-1">Private Jet</button>
+          <button class="search-tab" role="tab" aria-selected="false" aria-controls="sp-flights" id="st-flights" tabindex="-1">Flights</button>
+          <button class="search-tab" role="tab" aria-selected="false" aria-controls="sp-hotels" id="st-hotels" tabindex="-1">Hotels</button>
+        </div>
+
+        <form class="search-panel active" id="sp-journeys" role="tabpanel" aria-labelledby="st-journeys" action="vacations.html">
+          <div class="field"><label for="j-region">Destination</label>
+            <select id="j-region" name="region"><option value="">Anywhere</option><option>Asia</option><option>Europe</option><option>Middle East</option><option>Oceania</option><option>Americas</option></select></div>
+          <div class="field"><label for="j-type">Style</label>
+            <select id="j-type" name="type"><option value="">Any style</option><option>Island</option><option>Culture</option><option>Cruise</option><option>Adventure</option><option>Wildlife</option></select></div>
+          <div class="field"><label for="j-date">Depart</label><input id="j-date" type="date" name="date" data-offset="45"></div>
+          <div class="field"><label for="j-guests">Guests</label>
+            <select id="j-guests" name="guests"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+          <button class="btn btn-gold" type="submit">Search <span class="arrow">→</span></button>
+        </form>
+
+        <form class="search-panel" id="sp-jets" role="tabpanel" aria-labelledby="st-jets" action="private-jets.html" hidden>
+          <div class="field"><label for="pj-from">From</label><select id="pj-from" name="from" data-airports="private" data-default="TEB"></select></div>
+          <div class="field"><label for="pj-to">To</label><select id="pj-to" name="to" data-airports="private" data-default="NCE"></select></div>
+          <div class="field"><label for="pj-date">Date</label><input id="pj-date" type="date" name="date" data-offset="14"></div>
+          <div class="field"><label for="pj-pax">Passengers</label>
+            <select id="pj-pax" name="pax"><option>2</option><option selected>4</option><option>6</option><option>8</option><option>12</option><option>16</option></select></div>
+          <button class="btn btn-gold" type="submit">Get Quote <span class="arrow">→</span></button>
+        </form>
+
+        <form class="search-panel" id="sp-flights" role="tabpanel" aria-labelledby="st-flights" action="flights.html" hidden>
+          <div class="field"><label for="f-from">From</label><select id="f-from" name="from" data-airports="commercial" data-default="JFK"></select></div>
+          <div class="field"><label for="f-to">To</label><select id="f-to" name="to" data-airports="commercial" data-default="LHR"></select></div>
+          <div class="field"><label for="f-date">Depart</label><input id="f-date" type="date" name="date" data-offset="21"></div>
+          <div class="field"><label for="f-cabin">Cabin</label>
+            <select id="f-cabin" name="cabin"><option value="first">First</option><option value="business" selected>Business</option><option value="economy">Premium Economy</option></select></div>
+          <button class="btn btn-gold" type="submit">Find Flights <span class="arrow">→</span></button>
+        </form>
+
+        <form class="search-panel" id="sp-hotels" role="tabpanel" aria-labelledby="st-hotels" action="hotels.html" hidden>
+          <div class="field"><label for="h-where">Where</label>
+            <select id="h-where" name="tag"><option value="">All destinations</option><option>City</option><option>Beach</option><option>Island</option><option>Overwater</option><option>Lakefront</option><option>Coastal</option></select></div>
+          <div class="field"><label for="h-in">Check in</label><input id="h-in" type="date" name="in" data-offset="30"></div>
+          <div class="field"><label for="h-out">Check out</label><input id="h-out" type="date" name="out" data-offset="35"></div>
+          <div class="field"><label for="h-guests">Guests</label>
+            <select id="h-guests" name="guests"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+          <button class="btn btn-gold" type="submit">Check Rates <span class="arrow">→</span></button>
+        </form>
+      </div>
+    </div>
+
+    <!-- INTRO -->
+    <section class="section">
+      <div class="container split wide-left">
+        <div class="reveal">
+          <p class="eyebrow">Our Philosophy</p>
+          <h2>Travel without <em>compromise</em>, and without the noise.</h2>
+          <p class="lead">For more than fifteen years we have planned travel for people who value their time above everything else. One designer handles your trip from the first conversation to the drive home. You get the right villa, the quiet table and a jet that leaves when you're ready.</p>
+          <a class="link" href="about.html">Discover our story <span class="arrow">→</span></a>
+        </div>
+        <div class="frame reveal d2">
+          <img src="assets/img/suite-manhattan.webp" alt="A sky suite bedroom with floor-to-ceiling windows overlooking Manhattan at sunset" loading="lazy">
+          <div class="float-card">
+            <span class="label">Guest satisfaction</span>
+            <div class="price"><span class="amt">4.98</span> / 5</div>
+            <p class="small muted" style="margin:8px 0 0">From 12,400 verified journeys</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESTINATIONS -->
+    <section class="section bg-tint" aria-labelledby="dest-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="reveal"><p class="eyebrow">Featured Destinations</p><h2 id="dest-title">Places worth the <em>journey</em></h2></div>
+          <p class="lead reveal d1">Islands, lakes, mountains and cloud forests our designers know first-hand. Every journey can be tailored to you.</p>
+        </div>
+        <div class="mosaic">
+          <a class="tile t-a reveal" href="vacations.html?open=maldives-atolls">
+            <img src="assets/img/maldives.jpg" alt="Aerial view of a chain of small islands and turquoise lagoons in the Maldives" loading="lazy">
+            <div class="tile-body"><span class="kicker">Maldives · 7 nights</span><h3>Private Atoll Escape</h3>
+              <div class="reveal-row"><span class="from">From <b>$12,650</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+          <a class="tile t-b reveal d1" href="vacations.html?open=lake-como-villas">
+            <img src="assets/img/lake-como.webp" alt="Pastel villages along the shore of Lake Como with mountains behind" loading="lazy">
+            <div class="tile-body"><span class="kicker">Italy · 5 nights</span><h3>Lake Como</h3>
+              <div class="reveal-row"><span class="from">From <b>$9,400</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+          <a class="tile t-c reveal d2" href="vacations.html?open=ha-long-bay">
+            <img src="assets/img/ha-long-bay.webp" alt="Limestone karsts rising from emerald water in Ha Long Bay" loading="lazy">
+            <div class="tile-body"><span class="kicker">Vietnam · 4 nights</span><h3>Ha Long Bay</h3>
+              <div class="reveal-row"><span class="from">From <b>$6,900</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+          <a class="tile t-d reveal" href="vacations.html?open=great-barrier-reef">
+            <img src="assets/img/great-barrier-reef.webp" alt="Coral reef formations seen from the air on the Great Barrier Reef" loading="lazy">
+            <div class="tile-body"><span class="kicker">Australia · 6 nights</span><h3>Great Barrier Reef</h3>
+              <div class="reveal-row"><span class="from">From <b>$11,200</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+          <a class="tile t-e reveal d1" href="vacations.html?open=nanga-parbat">
+            <img src="assets/img/nanga-parbat.webp" alt="Snow-covered Nanga Parbat reflected in a still alpine lake at Fairy Meadows" loading="lazy">
+            <div class="tile-body"><span class="kicker">Pakistan · 8 nights</span><h3>Fairy Meadows</h3>
+              <div class="reveal-row"><span class="from">From <b>$7,800</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+          <a class="tile t-f reveal d2" href="vacations.html?open=costa-rica-rainforest">
+            <img src="assets/img/costa-rica.jpg" alt="A keel-billed toucan perched on a mossy branch in the rain" loading="lazy">
+            <div class="tile-body"><span class="kicker">Costa Rica · 7 nights</span><h3>Cloud Forest &amp; Coast</h3>
+              <div class="reveal-row"><span class="from">From <b>$8,350</b> pp</span><span class="link" style="color:#fff">Explore →</span></div></div>
+          </a>
+        </div>
+        <div class="center" style="margin-top:56px"><a class="btn btn-ghost" href="vacations.html">View all journeys <span class="arrow">→</span></a></div>
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section class="section" aria-labelledby="svc-title">
+      <div class="container">
+        <div class="section-head">
+          <div class="reveal"><p class="eyebrow">What We Arrange</p><h2 id="svc-title">One house, <em>every</em> detail</h2></div>
+          <p class="lead reveal d1">Book one service or all four together. Your travel designer keeps them in step, from the tarmac to the turndown.</p>
+        </div>
+        <div class="grid grid-4">
+          <a class="service reveal" href="vacations.html">
+            <img src="assets/img/ha-long-bay-2.jpg" alt="" loading="lazy">
+            <div class="service-body"><span class="num">i.</span><h3>Journeys &amp; Tours</h3><p>Private itineraries with expert guides and exclusive access.</p><span class="link">Explore →</span></div>
+          </a>
+          <a class="service reveal d1" href="private-jets.html">
+            <img src="assets/img/jet-sunset.avif" alt="" loading="lazy">
+            <div class="service-body"><span class="num">ii.</span><h3>Private Jets</h3><p>On-demand charter across 7,000 aircraft, wheels-up in four hours.</p><span class="link">Get a quote →</span></div>
+          </a>
+          <a class="service reveal d2" href="flights.html">
+            <img src="assets/img/airliner.jpg" alt="" loading="lazy">
+            <div class="service-body"><span class="num">iii.</span><h3>Flights</h3><p>First and Business fares, with lounge and fast-track included.</p><span class="link">Search flights →</span></div>
+          </a>
+          <a class="service reveal d3" href="hotels.html">
+            <img src="assets/img/suite-ocean.jpg" alt="" loading="lazy">
+            <div class="service-body"><span class="num">iv.</span><h3>Hotels &amp; Villas</h3><p>Preferred-partner rates, upgrades and resort credit at every stay.</p><span class="link">Browse stays →</span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY / TRUST -->
+    <section class="section bg-green on-dark" aria-labelledby="why-title">
+      <div class="container">
+        <div class="split" style="align-items:start">
+          <div class="reveal">
+            <p class="eyebrow">The Pleasure Empire Standard</p>
+            <h2 id="why-title">Quiet confidence, <em>from start to finish</em></h2>
+            <p class="lead">We are fully licensed and bonded, and every booking is financially protected. A real person answers the phone at any hour.</p>
+          </div>
+          <div class="grid grid-2">
+            <div class="feature reveal">
+              <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="22" cy="16" r="7"/><path d="M8 40c2-8 8-12 14-12s12 4 14 12"/></svg>
+              <h4>A dedicated designer</h4><p>One expert from first call to homecoming, reachable directly 24/7.</p>
+            </div>
+            <div class="feature reveal d1">
+              <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M22 4l15 6v11c0 9-6.5 16-15 19C13.5 37 7 30 7 21V10z"/><path d="M15 22l5 5 9-10"/></svg>
+              <h4>Fully protected</h4><p>ATOL and IATA accredited. Your money is held in trust until you travel.</p>
+            </div>
+            <div class="feature reveal">
+              <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M22 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/></svg>
+              <h4>Preferred-partner privileges</h4><p>Upgrades, resort credits and early check-in at more than 1,800 hotels.</p>
+            </div>
+            <div class="feature reveal d1">
+              <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="22" cy="22" r="17"/><path d="M22 11v11l7 5"/></svg>
+              <h4>Flexible by design</h4><p>Free changes up to 60 days before departure on most journeys.</p>
+            </div>
+          </div>
+        </div>
+        <div class="stats" style="margin-top:80px">
+          <div class="stat reveal"><div class="n">15<sup>+</sup></div><div class="l">Years of private travel</div></div>
+          <div class="stat reveal d1"><div class="n">120</div><div class="l">Countries arranged</div></div>
+          <div class="stat reveal d2"><div class="n">7k</div><div class="l">Charter aircraft</div></div>
+          <div class="stat reveal d3"><div class="n">24/7</div><div class="l">Concierge, every day</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TESTIMONIALS -->
+    <section class="section" aria-labelledby="quote-title">
+      <div class="container split">
+        <div class="frame reveal">
+          <img src="assets/img/suite-beach.avif" alt="A guest relaxing on a bed looking out through glass walls to a tropical beach" loading="lazy">
+        </div>
+        <div class="reveal d1" data-slider>
+          <p class="eyebrow" id="quote-title">In Our Guests' Words</p>
+          <div class="quote-slide">
+            <div class="stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <blockquote class="quote">“They thought of things we hadn't. The jet was waiting, the villa was ready, and our daughter's birthday dinner on the sandbank was the best night of our lives.”</blockquote>
+            <p class="quote-by">Alexandra &amp; James W.<span>Maldives Private Atoll Escape</span></p>
+          </div>
+          <div class="quote-slide">
+            <div class="stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <blockquote class="quote">“Three cities in five days for a board tour, and every transfer ran to the minute. We now charter exclusively through Pleasure Empire.”</blockquote>
+            <p class="quote-by">Marcus O.<span>Heavy Jet Charter, London to Dubai</span></p>
+          </div>
+          <div class="quote-slide">
+            <div class="stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <blockquote class="quote">“Having the gardens at Villa del Balbianello almost to ourselves was magical. You can tell they know Como personally.”</blockquote>
+            <p class="quote-by">Priya &amp; Daniel S.<span>Lake Como Villa &amp; Riva Days</span></p>
+          </div>
+          <div class="slider-dots" role="group" aria-label="Choose testimonial"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRESS -->
+    <section class="section tight bg-tint" aria-label="Recognition">
+      <div class="container">
+        <p class="eyebrow center" style="display:flex;justify-content:center">As Recognised By</p>
+        <div class="press reveal" style="margin-top:24px">
+          <span>World Travel Awards 2026</span><span>Luxury Travel Guild</span><span>IATA Accredited</span><span>ATOL Protected</span><span>Virtuoso Member</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-band" aria-labelledby="cta-title">
+      <img src="assets/img/jet-clouds.jpg" alt="" loading="lazy">
+      <div class="container center">
+        <p class="eyebrow light reveal" style="justify-content:center">Begin</p>
+        <h2 id="cta-title" class="reveal d1" style="max-width:18ch;margin:0 auto 24px">Where would you like to <em>wake up</em> next?</h2>
+        <p class="lead reveal d2" style="color:rgba(255,255,255,.82)">Tell us how you like to travel and we'll send you a proposal within 24 hours.</p>
+        <div class="hero-ctas reveal d3" style="justify-content:center;margin-top:36px">
+          <a class="btn btn-gold" href="vacations.html">Reserve a Journey <span class="arrow">→</span></a>
+          <a class="btn btn-light" href="contact.html">Speak to a Designer</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-footer></footer>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const { $, $$ } = PE;
+      // Populate airport selects
+      $$("select[data-airports]").forEach(function (sel) {
+        const priv = sel.dataset.airports === "private";
+        const list = PE_DATA.airports.filter(function (a) { return priv ? true : !a.private; });
+        sel.innerHTML = list.map(function (a) { return '<option value="' + a.code + '"' + (a.code === sel.dataset.default ? " selected" : "") + ">" + a.city + " (" + a.code + ")</option>"; }).join("");
+      });
+      // Accessible tabs
+      const tabs = $$(".search-tab");
+      function select(tab) {
+        tabs.forEach(function (t) {
+          const on = t === tab;
+          t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+          const p = document.getElementById(t.getAttribute("aria-controls"));
+          p.hidden = !on; p.classList.toggle("active", on);
+        });
+      }
+      tabs.forEach(function (t, i) {
+        t.addEventListener("click", function () { select(t); });
+        t.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; select(n); n.focus();
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>

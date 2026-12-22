@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure Checkout | Pleasure Empire</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0c241c">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="solid-header" data-page="checkout">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-header></header>
+
+  <main id="main" class="page-plain">
+    <section class="section" style="padding-top:24px">
+      <div class="container" id="checkout-root"></div>
+    </section>
+  </main>
+
+  <div class="processing" id="processing" role="alertdialog" aria-live="assertive" aria-label="Processing payment">
+    <div class="spinner" aria-hidden="true"></div>
+    <h3 style="margin:0" id="proc-title">Authorising your payment</h3>
+    <p class="muted" id="proc-text">Securely contacting your bank. Please don't close this window.</p>
+  </div>
+
+  <footer data-footer></footer>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/checkout.js"></script>
+</body>
+</html>

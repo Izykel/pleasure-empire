@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>First &amp; Business Class Flights | Pleasure Empire</title>
+  <meta name="description" content="Search and book First, Business and Premium Economy fares worldwide, with lounge access and fast-track included.">
+  <meta name="theme-color" content="#0c241c">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body data-page="flights">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-header></header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="hero-media"><img src="assets/img/airliner.jpg" alt="A wide-body airliner on the stand at golden hour, seen from the front" fetchpriority="high"></div>
+      <div class="container">
+        <p class="crumbs"><a href="index.html">Home</a> / Flights</p>
+        <p class="eyebrow reveal">Commercial Flights</p>
+        <h1 class="reveal d1">First Class, <em>simplified</em></h1>
+        <p class="lead reveal d2">Premium cabins on the world's leading carriers, with lounge access, fast-track security and a meet-and-greet service included.</p>
+      </div>
+    </section>
+
+    <div class="container">
+      <form class="search-bar" id="flight-form" style="padding:28px" aria-label="Search flights">
+        <div class="search-panel active flight-panel">
+          <div class="field"><label for="ff-from">From</label><select id="ff-from"></select></div>
+          <button type="button" class="icon-btn" id="ff-swap" aria-label="Swap origin and destination" style="align-self:center;border-color:var(--line)">⇄</button>
+          <div class="field" style="padding-left:20px"><label for="ff-to">To</label><select id="ff-to"></select></div>
+          <div class="field"><label for="ff-date">Depart</label><input id="ff-date" type="date" data-offset="21"></div>
+          <div class="field"><label for="ff-cabin">Cabin</label>
+            <select id="ff-cabin"><option value="first">First</option><option value="business" selected>Business</option><option value="economy">Premium Economy</option></select></div>
+          <div class="field"><label for="ff-pax">Travellers</label>
+            <select id="ff-pax"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+          <button class="btn btn-gold" type="submit">Search <span class="arrow">→</span></button>
+        </div>
+      </form>
+    </div>
+
+    <section class="section" style="scroll-margin-top:90px" id="results-wrap">
+      <div class="container">
+        <div class="toolbar"><h2 style="font-size:36px;margin:0">Available <em>fares</em></h2><span class="result-count" id="flight-summary" aria-live="polite"></span></div>
+        <div id="flight-results" style="scroll-margin-top:100px"></div>
+        <p class="small muted" style="margin-top:24px">Fares are per traveller and include a Pleasure Empire meet-and-greet at departure. Carrier taxes are itemised at checkout.</p>
+      </div>
+    </section>
+
+    <section class="section bg-green on-dark">
+      <div class="container">
+        <div class="grid grid-4">
+          <div class="feature reveal"><h4>Lounge access</h4><p>Lounge access included with every Business and First fare.</p></div>
+          <div class="feature reveal d1"><h4>Fast-track</h4><p>Priority security and immigration where available.</p></div>
+          <div class="feature reveal d2"><h4>Chauffeur transfers</h4><p>A chauffeur to the airport and from it, on request.</p></div>
+          <div class="feature reveal d3"><h4>24/7 rebooking</h4><p>A missed connection? We rebook you before you land.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-footer></footer>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/pages.js"></script>
+</body>
+</html>
