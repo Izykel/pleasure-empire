@@ -11,6 +11,11 @@ document.addEventListener("DOMContentLoaded", function () {
     return D.airports.filter(filter).map((a) => `<option value="${a.code}" ${a.code === selected ? "selected" : ""}>${esc(a.city)} (${a.code})</option>`).join("");
   }
 
+  /* Matches the server: the discount comes off the whole party price, rounded to the dollar,
+     and only for the offer's departure date (when no date is given, the offer price is shown). */
+  const promoApplies = (t, date) => Boolean(t.promo && (!t.promo.departureOn || !date || date === t.promo.departureOn));
+  const promoPrice = (t, amount, date) => (promoApplies(t, date) ? amount - Math.round(amount * t.promo.pct / 100) : amount);
+
   /* =================== JOURNEYS =================== */
   if (page === "vacations") {
     const grid = $("#tour-grid"), count = $("#tour-count");
@@ -34,14 +39,14 @@ document.addEventListener("DOMContentLoaded", function () {
       grid.innerHTML = list.length ? list.map((t) => `
         <article class="card reveal">
           <a class="card-media" href="#${t.id}" data-open="${t.id}" aria-label="View ${esc(t.title)}">
-            <img src="${t.image}" alt="${esc(t.place)}" loading="lazy">${t.tag ? `<span class="tag ${t.tag === "Most booked" ? "gold" : ""}">${esc(t.tag)}</span>` : ""}
+            <img src="${t.image}" alt="${esc(t.place)}" loading="lazy">${t.promo ? `<span class="tag gold">${t.promo.pct}% off · ${esc(t.promo.headline)}</span>` : t.tag ? `<span class="tag ${t.tag === "Most booked" ? "gold" : ""}">${esc(t.tag)}</span>` : ""}
           </a>
           <div class="card-body">
             <div class="card-meta"><span>${esc(t.place)}</span><span>${t.nights} nights</span></div>
             <h3>${esc(t.title)}</h3>
             <p class="muted">${esc(t.summary)}</p>
             <div class="card-foot">
-              <div class="price"><small>From, per person</small><span class="amt">${money(t.price)}</span></div>
+              <div class="price"><small>${t.promo && t.promo.departureOn ? `${fmtDate(t.promo.departureOn)} departure` : "From"}, per person</small>${t.promo ? `<s class="was">${money(t.price)}</s> ` : ""}<span class="amt">${money(promoPrice(t, t.price))}</span></div>
               <button class="btn btn-ghost btn-sm" data-open="${t.id}">Details</button>
             </div>
           </div>
@@ -59,12 +64,13 @@ document.addEventListener("DOMContentLoaded", function () {
           <p class="eyebrow">${esc(t.place)}</p>
           <h3 style="font-size:36px">${esc(t.title)}</h3>
           <p class="muted">${esc(t.summary)}</p>
+          ${t.promo ? `<div class="notice promo-note"><strong>${t.promo.pct}% off${t.promo.departureOn ? ` the ${fmtDate(t.promo.departureOn)} departure` : ""} · ${esc(t.promo.headline)}.</strong> Book by ${fmtDate(t.promo.endsOn)}.${t.promo.departureOn ? " Other dates are at the usual price." : ""}</div>` : ""}
           <div class="includes">${t.includes.map((i) => `<span>${esc(i)}</span>`).join("")}</div>
           <details style="margin-bottom:24px"><summary class="label" style="cursor:pointer">Day-by-day itinerary (${t.itinerary.length} days)</summary>
             <ol class="itinerary" style="margin-top:14px">${t.itinerary.map((d) => `<li>${esc(d)}</li>`).join("")}</ol></details>
           <form id="tour-form" novalidate>
             <div class="form-row">
-              <div class="field"><label for="t-date">Departure date</label><input id="t-date" type="date" min="${isoDate(addDays(today, 7))}" value="${defaultDate}" required></div>
+              <div class="field"><label for="t-date">Departure date</label><input id="t-date" type="date" min="${isoDate(addDays(today, 7))}" value="${params.get("date") || (t.promo && t.promo.departureOn) || defaultDate}" required></div>
               <div class="field"><span class="label">Guests</span>${stepperHTML("guests", defaultGuests, 1, 8, "guests")}</div>
             </div>
             <div class="field"><label for="t-room">Accommodation</label>
@@ -77,9 +83,10 @@ document.addEventListener("DOMContentLoaded", function () {
       initSteppers(m);
       const calc = () => {
         const g = +$(".stepper output", m).value, up = D.upgrades[+$("#t-room", m).value].pct;
-        const pp = Math.round(t.price * (1 + up)); const total = pp * g;
+        const date = $("#t-date", m).value, pp = Math.round(t.price * (1 + up)), gross = pp * g, total = promoPrice(t, gross, date);
         $("#t-total", m).textContent = money(total);
-        $("#t-break", m).textContent = `${money(pp)} × ${g} guest${g > 1 ? "s" : ""} · ${t.nights} nights`;
+        $("#t-break", m).textContent = `${money(pp)} × ${g} guest${g > 1 ? "s" : ""} · ${t.nights} nights` +
+          (total < gross ? ` · ${t.promo.pct}% off (save ${money(gross - total)})` : t.promo ? ` · the ${t.promo.pct}% offer is for the ${fmtDate(t.promo.departureOn)} departure` : "");
         return { g, pp, total, room: $("#t-room option:checked", m).textContent };
       };
       calc(); m.addEventListener("change", calc);

@@ -83,6 +83,9 @@
       </div>
     </div>
 
+    <!-- CURRENT PROMOTION: filled from PE_DATA.promotion, hidden while none is running -->
+    <section class="section promo" id="promo" aria-labelledby="promo-title" hidden></section>
+
     <!-- INTRO -->
     <section class="section">
       <div class="container split wide-left">
@@ -277,6 +280,44 @@
         const list = PE_DATA.airports.filter(function (a) { return priv ? true : !a.private; });
         sel.innerHTML = list.map(function (a) { return '<option value="' + a.code + '"' + (a.code === sel.dataset.default ? " selected" : "") + ">" + a.city + " (" + a.code + ")</option>"; }).join("");
       });
+      // Current promotion
+      (function () {
+        const p = PE_DATA.promotion, sec = document.getElementById("promo");
+        const t = p && PE_DATA.tours.find(function (x) { return x.id === p.tourId; });
+        if (!t) return;
+        const esc = PE.esc, money = PE.money, ends = Date.parse(p.endsOn + "T23:59:59Z");
+        const now = Math.round(t.price * (100 - p.pct) / 100), href = "vacations.html?open=" + encodeURIComponent(t.id) + (p.departureOn ? "&date=" + p.departureOn : "");
+        const longDate = function (s) { return new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); };
+        sec.innerHTML =
+          '<div class="container promo-grid">' +
+            '<a class="promo-media reveal" href="' + href + '" tabindex="-1" aria-hidden="true">' +
+              '<img src="' + esc(t.image) + '" alt="" loading="lazy"><span class="promo-badge"><strong>' + p.pct + '%</strong> off</span></a>' +
+            '<div class="promo-body reveal d2">' +
+              '<p class="eyebrow">Limited-time offer</p>' +
+              '<h2 id="promo-title">' + esc(p.headline) + '</h2>' +
+              '<p class="promo-trip">' + esc(t.title) + ' <span aria-hidden="true">·</span> ' + esc(t.place) + '</p>' +
+              '<p class="lead">' + esc(p.message || t.summary) + '</p>' +
+              (p.departureOn ? '<dl class="promo-facts"><div><dt>Departs</dt><dd>' + longDate(p.departureOn) + '</dd></div><div><dt>Duration</dt><dd>' + t.nights + ' nights</dd></div></dl>' : '') +
+              '<div class="promo-price"><span class="lbl">Now, per person</span><span class="lbl">Was</span>' +
+                '<span class="price"><span class="amt">' + money(now) + '</span></span><s class="promo-was">' + money(t.price) + '</s></div>' +
+              '<p class="promo-ends"><span class="label">Offer ends</span> <span id="promo-left"></span></p>' +
+              '<div class="promo-ctas"><a class="btn btn-gold" href="' + href + '">Reserve this offer <span class="arrow">→</span></a>' +
+                '<a class="link" href="vacations.html">See all journeys <span class="arrow">→</span></a></div>' +
+            '</div>' +
+          '</div>';
+        const left = document.getElementById("promo-left");
+        const endLabel = new Date(ends).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+        function tick() {
+          const ms = ends - Date.now();
+          if (ms <= 0) { sec.hidden = true; return; }
+          const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+          const parts = d ? [d + (d === 1 ? " day" : " days"), h + (h === 1 ? " hour" : " hours")] : [h + (h === 1 ? " hour" : " hours"), m + (m === 1 ? " minute" : " minutes")];
+          left.textContent = "in " + parts.join(", ") + " · " + endLabel;
+          setTimeout(tick, 60000);
+        }
+        sec.hidden = false; tick();
+        if (PE.initReveal) PE.initReveal();
+      })();
       // Accessible tabs
       const tabs = $$(".search-tab");
       function select(tab) {

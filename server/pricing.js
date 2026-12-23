@@ -2,6 +2,7 @@
    recalculated here from the database, so client-side totals can't be tampered with. */
 import { db } from "./db.js";
 import { airports, carriers, cabins } from "./reference.js";
+import { runningPromotions, promoForTour, publicPromo } from "./promotions.js";
 
 export class PricingError extends Error { constructor(msg) { super(msg); this.status = 400; } }
 
@@ -60,8 +61,12 @@ export async function getCatalogue({ includeInactive = false } = {}) {
   const hotels = await db.many(`SELECT * FROM hotels ${where} ORDER BY sort, name`);
   const rooms = await db.many("SELECT * FROM rooms ORDER BY sort, price");
   const jets = await db.many(`SELECT * FROM aircraft ${where} ORDER BY sort, hourly_rate`);
+  const running = await runningPromotions();
+  const bestFor = (id) => running.filter((p) => p.tour_id === id).sort((a, b) => b.discount_pct - a.discount_pct)[0];
+  const featured = running.find((p) => tours.some((t) => t.id === p.tour_id && t.active));
   return {
-    tours: tours.map((t) => ({ id: t.id, title: t.title, region: t.region, type: t.type, place: t.place, image: t.image, nights: t.nights, price: t.price, tag: t.tag, summary: t.summary, highlights: t.highlights, itinerary: t.itinerary, includes: t.includes, active: t.active, sort: t.sort })),
+    promotion: featured ? publicPromo(featured) : null,
+    tours: tours.map((t) => ({ promo: bestFor(t.id) ? publicPromo(bestFor(t.id)) : null, id: t.id, title: t.title, region: t.region, type: t.type, place: t.place, image: t.image, nights: t.nights, price: t.price, tag: t.tag, summary: t.summary, highlights: t.highlights, itinerary: t.itinerary, includes: t.includes, active: t.active, sort: t.sort })),
     hotels: hotels.map((h) => ({ id: h.id, name: h.name, place: h.place, image: h.image, rating: h.rating, tag: h.tag, summary: h.summary, amenities: h.amenities, active: h.active, sort: h.sort,
       rooms: rooms.filter((r) => r.hotel_id === h.id).map((r) => ({ id: r.id, name: r.name, price: r.price })) })),
     jets: jets.map((j) => ({ id: j.id, name: j.name, model: j.model, image: j.image, seats: j.seats, range: j.range_nm, speed: j.speed_kts, rate: j.hourly_rate, summary: j.summary, active: j.active, sort: j.sort })),
@@ -108,10 +113,15 @@ export async function buildItem(spec = {}) {
       const up = TOUR_UPGRADES[int(spec.upgrade || 0, 0, TOUR_UPGRADES.length - 1, "Accommodation")];
       const pp = Math.round(t.price * (1 + up.pct));
       const end = iso(new Date(d.getTime() + t.nights * DAY));
+      const gross = pp * guests;
+      const promo = await promoForTour(t.id, iso(d));
+      const off = promo ? Math.round(gross * promo.discount_pct / 100) : 0;
       return {
         kind: "Journey", itemId: t.id, title: t.title, subtitle: t.place, image: t.image, start: iso(d), end, guests,
-        details: [["Departure", fmtDate(iso(d))], ["Duration", `${t.nights} nights`], ["Guests", String(guests)], ["Accommodation", up.label]],
-        lines: [[`${guests} × ${money(pp)} per person`, pp * guests]], subtotal: pp * guests, taxable: true, depositAllowed: true
+        details: [["Departure", fmtDate(iso(d))], ["Duration", `${t.nights} nights`], ["Guests", String(guests)], ["Accommodation", up.label],
+          ...(promo ? [["Offer", `${promo.headline} (${promo.discount_pct}% off)`]] : [])],
+        lines: [[`${guests} × ${money(pp)} per person`, gross], ...(off ? [[`${promo.headline} · ${promo.discount_pct}% off`, -off]] : [])],
+        subtotal: gross - off, taxable: true, depositAllowed: true, promoId: promo ? promo.id : null
       };
     }
     case "Hotel": {

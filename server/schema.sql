@@ -198,3 +198,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS bank_accounts_one_default ON bank_accounts (is
 
 -- Snapshot of the bank details given to the guest when the booking was made.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS bank JSONB;
+
+-- Promotions: a time-limited discount on one journey. The running one is featured on the homepage.
+CREATE TABLE IF NOT EXISTS promotions (
+  id              SERIAL PRIMARY KEY,
+  tour_id         TEXT NOT NULL REFERENCES tours(id) ON DELETE CASCADE,
+  headline        TEXT NOT NULL,
+  message         TEXT NOT NULL DEFAULT '',
+  discount_pct    INTEGER NOT NULL CHECK (discount_pct BETWEEN 1 AND 70),
+  starts_on       DATE NOT NULL,
+  ends_on         DATE NOT NULL,
+  active          BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (ends_on >= starts_on)
+);
+CREATE INDEX IF NOT EXISTS promotions_running ON promotions (tour_id, starts_on, ends_on) WHERE active;
+ALTER TABLE promotions ADD COLUMN IF NOT EXISTS departure_on DATE;  -- the one departure the offer is for

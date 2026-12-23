@@ -597,3 +597,31 @@ p { margin: 0 0 1.2em; }
 .copy-btn { flex: none; background: none; border: 1px solid var(--line); border-radius: 2px; padding: 3px 10px; font: 500 11px/1.4 var(--sans, inherit); letter-spacing: .1em; text-transform: uppercase; color: var(--green-700); cursor: pointer; }
 .copy-btn:hover { border-color: var(--green-600); }
 @media (max-width: 560px) { .bank-rows > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---------- Homepage promotion ---------- */
+.promo-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(40px, 6vw, 96px); align-items: center; }
+.promo-media { position: relative; display: block; overflow: hidden; border-radius: var(--radius-lg); background: var(--green-800); }
+.promo-media img { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; transition: transform 1.4s var(--ease); }
+.promo-media:hover img { transform: scale(1.03); }
+.promo-badge { position: absolute; top: 24px; left: 24px; background: var(--gold-500); color: var(--green-950); padding: 14px 18px; border-radius: var(--radius); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; line-height: 1.1; text-align: center; }
+.promo-badge strong { display: block; font-family: var(--serif); font-size: 40px; font-weight: 400; letter-spacing: 0; }
+.promo-body h2 { margin-bottom: 14px; }
+.promo-trip { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--green-600); margin: 0 0 20px; }
+.promo-body .lead { margin-bottom: 32px; }
+/* Two columns, two rows: the labels share one baseline and the prices share another. */
+.promo-price { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); align-items: baseline; column-gap: 24px; row-gap: 10px; padding: 22px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.promo-price .lbl { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-soft); }
+.promo-price .price { font-size: 44px; }
+.promo-was { font-family: var(--serif); font-size: 26px; line-height: 1; color: var(--ink-soft); }
+.promo-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); column-gap: 24px; margin: 0 0 24px; }
+.promo-facts dt { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px; }
+.promo-facts dd { margin: 0; font-family: var(--serif); font-size: 22px; color: var(--ink); }
+.promo-ends { font-size: 15px; color: var(--ink-soft); margin: 0 0 32px; }
+.promo-ends .label { margin-right: 8px; }
+.promo-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
+.price s.was { font-size: .62em; color: var(--ink-soft); margin-right: 4px; }
+.promo-note { margin: 0 0 20px; }
+@media (max-width: 860px) {
+  .promo-grid { grid-template-columns: 1fr; }
+  .promo-price .price { font-size: 38px; }
+}

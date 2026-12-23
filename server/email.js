@@ -2,7 +2,7 @@
 import { config } from "./config.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const money = (n) => (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US");
 
 function layout(title, body) {
   return `<!DOCTYPE html><html><body style="margin:0;background:#f3f6f2;font-family:Helvetica,Arial,sans-serif;color:#0f2a21">

@@ -6,7 +6,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const money = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("en-US");
+  const money = (n) => { const v = Math.round(Number(n) || 0); return (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US"); };
   const d10 = (s) => String(s || "").slice(0, 10);
   const fmtDate = (s) => (s ? new Date(d10(s) + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const fmtDT = (s) => (s ? new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -29,7 +29,7 @@
   }
   const fail = (err) => toast(err.message, true);
 
-  const STATUS_CLASS = { "Confirmed": "", "Completed": "", "Awaiting confirmation": "warn", "Awaiting payment": "warn", "Pending payment": "muted-p", "Cancelled": "muted-p", "New": "warn", "In progress": "info", "Closed": "muted-p" };
+  const STATUS_CLASS = { "Confirmed": "", "Completed": "", "Awaiting confirmation": "warn", "Awaiting payment": "warn", "Pending payment": "muted-p", "Cancelled": "muted-p", "New": "warn", "In progress": "info", "Closed": "muted-p", "Live": "", "Scheduled": "info", "Ended": "muted-p", "Paused": "muted-p", "Journey hidden": "warn" };
   const pill = (s) => `<span class="pill ${STATUS_CLASS[s] ?? ""}">${esc(s)}</span>`;
   const logo = '<svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="19" stroke="currentColor" stroke-width="1"/><path d="M13 29V11h7.5a5.5 5.5 0 010 11H13" stroke="currentColor" stroke-width="1.3"/><path d="M20 6l1.6 3.2L25 10l-3.4.8L20 14l-1.6-3.2L15 10l3.4-.8z" fill="#c5a059"/></svg>';
 
@@ -62,7 +62,7 @@
   }
 
   /* ---------- Shell ---------- */
-  const NAV = [["dashboard", "Dashboard"], ["bookings", "Bookings"], ["enquiries", "Enquiries"], ["customers", "Customers"], ["catalogue", "Catalogue"], ["banks", "Bank accounts"], ["sep"], ["staff", "Staff"], ["activity", "Activity log"]];
+  const NAV = [["dashboard", "Dashboard"], ["bookings", "Bookings"], ["enquiries", "Enquiries"], ["customers", "Customers"], ["catalogue", "Catalogue"], ["promotions", "Promotions"], ["banks", "Bank accounts"], ["sep"], ["staff", "Staff"], ["activity", "Activity log"]];
   function shell() {
     app.innerHTML = `
       <div class="a-shell">
@@ -109,6 +109,7 @@
       else if (view === "enquiries") await viewEnquiries(v);
       else if (view === "customers") await viewCustomers(v, id);
       else if (view === "catalogue") await viewCatalogue(v, id || "journeys");
+      else if (view === "promotions") await viewPromotions(v);
       else if (view === "banks") await viewBanks(v);
       else if (view === "staff") await viewStaff(v);
       else if (view === "activity") await viewActivity(v);
@@ -489,6 +490,67 @@
       e.preventDefault();
       const f = formData(e.target);
       try { await api(`/api/admin/aircraft/${encodeURIComponent(j.id)}`, { method: "PUT", body: { ...f, seats: +f.seats, rate: +f.rate, range: +f.range, speed: +f.speed, active: $("[name=active]", d).checked } }); toast("Aircraft saved."); closeDrawer(); route(); }
+      catch (err) { fail(err); }
+    });
+  }
+
+  /* ---------- Promotions ---------- */
+  async function viewPromotions(v) {
+    const [rows, cat] = await Promise.all([api("/api/admin/promotions"), api("/api/admin/catalog")]);
+    const admin = me.role === "admin";
+    const featured = cat.promotion ? cat.promotion.id : null;
+    v.innerHTML = top("Promotions", "A promotion takes a percentage off one journey between two dates. The live promotion ending soonest is featured on the homepage, straight after the hero.",
+      admin ? `<button class="btn btn-sm" id="add">New promotion</button>` : "") + `
+      ${featured ? "" : `<div class="notice" style="margin-bottom:18px">No promotion is running, so the homepage offer section is hidden.</div>`}
+      ${admin ? "" : `<p class="small muted">Only admins can create or change promotions.</p>`}
+      <div class="a-table-wrap"><table class="a-table">
+        <thead><tr><th>Promotion</th><th>Journey</th><th class="num">Discount</th><th class="num">Price per person</th><th>Departure</th><th>On sale</th><th>Status</th></tr></thead>
+        <tbody>${rows.length ? rows.map((p) => `<tr data-id="${p.id}" style="${admin ? "" : "cursor:default"}">
+          <td>${esc(p.headline)}${p.id === featured ? `<div class="muted">Featured on the homepage</div>` : ""}</td>
+          <td>${esc(p.tour_title)}</td>
+          <td class="num">${p.discount_pct}%</td>
+          <td class="num"><span class="muted" style="text-decoration:line-through">${money(p.tour_price)}</span> ${money(Math.round(p.tour_price * (100 - p.discount_pct) / 100))}</td>
+          <td>${p.departure_on ? fmtDate(p.departure_on) : `<span class="muted">Any date</span>`}</td>
+          <td class="muted">${fmtDate(p.starts_on)} – ${fmtDate(p.ends_on)}</td>
+          <td>${pill(p.state)}</td></tr>`).join("") : `<tr class="empty-row"><td colspan="7">No promotions yet.${admin ? " Create one to feature a journey on the homepage." : ""}</td></tr>`}</tbody>
+      </table></div>
+      <p class="small muted" style="margin-top:14px">Dates are whole days in UTC. Guests who book while a promotion is live keep the discounted price, even after it ends.</p>`;
+    if (!admin) return;
+    $$("tr[data-id]", v).forEach((tr) => tr.addEventListener("click", () => editPromotion(rows.find((p) => String(p.id) === tr.dataset.id), cat.tours, v)));
+    $("#add").addEventListener("click", () => editPromotion(null, cat.tours, v));
+  }
+
+  function editPromotion(p, tours, v) {
+    const isNew = !p;
+    const today = new Date().toISOString().slice(0, 10);
+    const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const in35 = new Date(Date.now() + 35 * 864e5).toISOString().slice(0, 10);
+    p = p || { tour_id: (tours.find((t) => t.active) || tours[0] || {}).id, discount_pct: 15, starts_on: today, ends_on: in14, departure_on: in35, active: true };
+    const d = drawer(isNew ? "New promotion" : `Edit · ${esc(p.headline)}`, `
+      <form id="pf" novalidate>
+        <div class="field"><label for="f-tour_id">Journey</label><select id="f-tour_id" name="tour_id">${tours.map((t) => `<option value="${esc(t.id)}" ${t.id === p.tour_id ? "selected" : ""}>${esc(t.title)} · ${money(t.price)} pp${t.active ? "" : " (hidden)"}</option>`).join("")}</select></div>
+        ${fld("headline", "Headline", p.headline, 'required maxlength="80" placeholder="e.g. Winter Escape"')}
+        ${area("message", "Short message (optional)", p.message, "(shown under the headline, max. 280 characters)")}
+        <div class="form-row">${fld("discount_pct", "Discount (%)", p.discount_pct, 'type="number" min="1" max="70" step="1" required')}
+          <div class="field"><span class="label">New price per person</span><p id="pp" style="margin:12px 0 0"></p></div></div>
+        ${fld("departure_on", "Departure date", d10(p.departure_on), 'type="date" required')}
+        <p class="small muted" style="margin-top:-6px" id="dep-hint"></p>
+        <div class="form-row">${fld("starts_on", "On sale from", d10(p.starts_on), 'type="date" required')}${fld("ends_on", "On sale until (last day)", d10(p.ends_on), 'type="date" required')}</div>
+        <label class="check"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}> Active (untick to pause it)</label>
+        <p class="small muted">The discount applies to the whole journey price, including accommodation upgrades, for guests who book this departure while it is on sale. Other dates stay at the normal price.</p>
+        <div class="actions"><button class="btn" type="submit">${isNew ? "Create promotion" : "Save changes"}</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+      </form>`);
+    const preview = () => {
+      const t = tours.find((x) => x.id === $("#f-tour_id", d).value), pct = Math.round(+$("#f-discount_pct", d).value);
+      const t2 = tours.find((x) => x.id === $("#f-tour_id", d).value), dep = $("#f-departure_on", d).value;
+      $("#dep-hint", d).textContent = t2 && dep ? `${t2.nights} nights: returns ${fmtDate(new Date(Date.parse(dep + "T12:00:00Z") + t2.nights * 864e5).toISOString().slice(0, 10))}. Must be at least 7 days after the sale ends.` : "Must be at least 7 days after the sale ends.";
+      $("#pp", d).innerHTML = t && pct >= 1 && pct <= 70 ? `<span class="muted" style="text-decoration:line-through">${money(t.price)}</span> <strong>${money(Math.round(t.price * (100 - pct) / 100))}</strong>` : "—";
+    };
+    preview(); $("#pf", d).addEventListener("input", preview);
+    $("#pf", d).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = { ...formData(e.target), discount_pct: Math.round(+$("#f-discount_pct", d).value), active: $("[name=active]", d).checked };
+      try { await api(isNew ? "/api/admin/promotions" : `/api/admin/promotions/${p.id}`, { method: isNew ? "POST" : "PUT", body }); toast(isNew ? "Promotion created." : "Promotion saved."); closeDrawer(); viewPromotions(v).then(bindMenu); }
       catch (err) { fail(err); }
     });
   }

@@ -10,6 +10,7 @@ import { refundBooking, cancelBooking, chargeBalance, recordCharge, BookingError
 import { verifyPassword, hashPassword, createSession, destroySession, requireStaff, requireAdmin, rateLimit } from "../auth.js";
 import { cleanBank, maskAccount } from "../banks.js";
 import { sendEmail } from "../email.js";
+import { allPromotions, cleanPromotion } from "../promotions.js";
 
 export const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -298,6 +299,27 @@ router.put("/aircraft/:id", wrap(async (req, res) => {
   await audit(req, "update", "aircraft", id, { rate: a.rate, active: a.active });
   res.json({ id });
 }));
+
+/* ---------- Promotions ---------- */
+router.get("/promotions", wrap(async (_req, res) => res.json(await allPromotions())));
+
+async function savePromotion(req, res, id) {
+  const { value: p, error } = await cleanPromotion(req.body);
+  if (error) return res.status(400).json({ error });
+  const vals = [p.tour_id, p.headline, p.message, p.discount_pct, p.starts_on, p.ends_on, p.active, p.departure_on];
+  if (id) {
+    const r = await db.one(`UPDATE promotions SET tour_id=$2, headline=$3, message=$4, discount_pct=$5, starts_on=$6, ends_on=$7, active=$8, departure_on=$9, updated_at=now()
+      WHERE id=$1 RETURNING id`, [id, ...vals]);
+    if (!r) return res.status(404).json({ error: "Promotion not found." });
+  } else {
+    id = (await db.one(`INSERT INTO promotions (tour_id, headline, message, discount_pct, starts_on, ends_on, active, departure_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, vals)).id;
+  }
+  await audit(req, req.method === "POST" ? "create" : "update", "promotion", id,
+    { headline: p.headline, journey: p.tour_id, discount: `${p.discount_pct}%`, runs: `${p.starts_on} to ${p.ends_on}`, departure: p.departure_on, active: p.active });
+  res.json({ id });
+}
+router.post("/promotions", requireAdmin, wrap((req, res) => savePromotion(req, res, null)));
+router.put("/promotions/:id", requireAdmin, wrap((req, res) => savePromotion(req, res, Math.round(num(req.params.id)))));
 
 /* ---------- Bank accounts (view: all staff; change: admins only) ---------- */
 router.get("/banks", wrap(async (_req, res) => res.json(await db.many("SELECT * FROM bank_accounts ORDER BY is_default DESC, active DESC, label"))));
