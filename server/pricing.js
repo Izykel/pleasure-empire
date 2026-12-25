@@ -3,6 +3,8 @@
 import { db } from "./db.js";
 import { airports, carriers, cabins } from "./reference.js";
 import { runningPromotions, promoForTour, publicPromo } from "./promotions.js";
+import { listEvents, ticketsTaken, MAX_TICKETS_PER_ORDER } from "./events.js";
+import { publicContact } from "./settings.js";
 
 export class PricingError extends Error { constructor(msg) { super(msg); this.status = 400; } }
 
@@ -18,6 +20,8 @@ const TOUR_UPGRADES = [
 ];
 const TAX_RATE = 0.08;
 export const DEPOSIT_RATE = 0.2;
+// The balance falls due 60 days before departure, so a deposit needs at least two weeks before that.
+export const DEPOSIT_MIN_DAYS = 74;
 
 /* ---------- helpers ---------- */
 const pad = (n) => String(n).padStart(2, "0");
@@ -57,15 +61,21 @@ function seeded(str) {
 /* ---------- Catalogue ---------- */
 export async function getCatalogue({ includeInactive = false } = {}) {
   const where = includeInactive ? "" : "WHERE active";
-  const tours = await db.many(`SELECT * FROM tours ${where} ORDER BY sort, title`);
-  const hotels = await db.many(`SELECT * FROM hotels ${where} ORDER BY sort, name`);
-  const rooms = await db.many("SELECT * FROM rooms ORDER BY sort, price");
-  const jets = await db.many(`SELECT * FROM aircraft ${where} ORDER BY sort, hourly_rate`);
-  const running = await runningPromotions();
+  // Independent reads run side by side: one round trip to the database instead of eight.
+  const [tours, hotels, rooms, jets, running, events, contact] = await Promise.all([
+    db.many(`SELECT * FROM tours ${where} ORDER BY sort, title`),
+    db.many(`SELECT * FROM hotels ${where} ORDER BY sort, name`),
+    db.many("SELECT * FROM rooms ORDER BY sort, price"),
+    db.many(`SELECT * FROM aircraft ${where} ORDER BY sort, hourly_rate`),
+    runningPromotions(),
+    includeInactive ? Promise.resolve([]) : listEvents(),
+    publicContact()
+  ]);
   const bestFor = (id) => running.filter((p) => p.tour_id === id).sort((a, b) => b.discount_pct - a.discount_pct)[0];
   const featured = running.find((p) => tours.some((t) => t.id === p.tour_id && t.active));
   return {
     promotion: featured ? publicPromo(featured) : null,
+    events, contact,
     tours: tours.map((t) => ({ promo: bestFor(t.id) ? publicPromo(bestFor(t.id)) : null, id: t.id, title: t.title, region: t.region, type: t.type, place: t.place, image: t.image, nights: t.nights, price: t.price, tag: t.tag, summary: t.summary, highlights: t.highlights, itinerary: t.itinerary, includes: t.includes, active: t.active, sort: t.sort })),
     hotels: hotels.map((h) => ({ id: h.id, name: h.name, place: h.place, image: h.image, rating: h.rating, tag: h.tag, summary: h.summary, amenities: h.amenities, active: h.active, sort: h.sort,
       rooms: rooms.filter((r) => r.hotel_id === h.id).map((r) => ({ id: r.id, name: r.name, price: r.price })) })),
@@ -121,7 +131,7 @@ export async function buildItem(spec = {}) {
         details: [["Departure", fmtDate(iso(d))], ["Duration", `${t.nights} nights`], ["Guests", String(guests)], ["Accommodation", up.label],
           ...(promo ? [["Offer", `${promo.headline} (${promo.discount_pct}% off)`]] : [])],
         lines: [[`${guests} × ${money(pp)} per person`, gross], ...(off ? [[`${promo.headline} · ${promo.discount_pct}% off`, -off]] : [])],
-        subtotal: gross - off, taxable: true, depositAllowed: true, promoId: promo ? promo.id : null
+        subtotal: gross - off, taxable: true, depositAllowed: daysFromToday(d) >= DEPOSIT_MIN_DAYS, promoId: promo ? promo.id : null
       };
     }
     case "Hotel": {
@@ -137,7 +147,7 @@ export async function buildItem(spec = {}) {
       return {
         kind: "Hotel", itemId: h.id, title: h.name, subtitle: `${r.name} · ${h.place}`, image: h.image, start: iso(a), end: iso(b), guests,
         details: [["Check in", fmtDate(iso(a))], ["Check out", fmtDate(iso(b))], ["Nights", String(nights)], ["Room", r.name], ["Guests", String(guests)]],
-        lines: [[`${nights} night${nights > 1 ? "s" : ""} × ${money(r.price)}`, r.price * nights]], subtotal: r.price * nights, taxable: true, depositAllowed: true
+        lines: [[`${nights} night${nights > 1 ? "s" : ""} × ${money(r.price)}`, r.price * nights]], subtotal: r.price * nights, taxable: true, depositAllowed: daysFromToday(a) >= DEPOSIT_MIN_DAYS
       };
     }
     case "Private Jet": {
@@ -180,13 +190,32 @@ export async function buildItem(spec = {}) {
         subtotal: fareTotal + taxes, taxable: false, depositAllowed: false
       };
     }
+    case "Event": {
+      const ev = await db.one(`SELECT *, to_char(starts_on, 'YYYY-MM-DD') AS day, to_char(ends_on, 'YYYY-MM-DD') AS end_day FROM events WHERE id = $1 AND active`, [String(spec.eventId || "")]);
+      if (!ev) throw new PricingError("This event is no longer available.");
+      if (!ev.sales_open) throw new PricingError("Ticket sales for this event are closed.");
+      if (daysFromToday(parseDate(ev.day, "event date")) < 0) throw new PricingError("This event has already started.");
+      const tier = await db.one("SELECT * FROM event_tickets WHERE id = $1 AND event_id = $2 AND active", [Number(spec.ticketId) || 0, ev.id]);
+      if (!tier) throw new PricingError("Please choose a ticket type.");
+      const qty = int(spec.qty, 1, MAX_TICKETS_PER_ORDER, "Tickets");
+      const left = Math.max(0, tier.capacity - ((await ticketsTaken([tier.id]))[String(tier.id)] || 0));
+      if (left < qty) throw new PricingError(left ? `Only ${left} ${tier.name} ticket${left === 1 ? "" : "s"} left.` : `${tier.name} tickets are sold out.`);
+      const when = `${fmtDate(ev.day)}${ev.start_time ? `, ${ev.start_time}` : ""}`;
+      return {
+        kind: "Event", itemId: ev.id, title: ev.title, subtitle: `${tier.name} · ${ev.venue}, ${ev.city}`, image: ev.image,
+        start: ev.day, end: ev.end_day || ev.day, guests: qty,
+        details: [["Event", ev.title], ["Date", when + (ev.end_day && ev.end_day !== ev.day ? ` to ${fmtDate(ev.end_day)}` : "")], ["Venue", `${ev.venue}, ${ev.city}`], ["Ticket", tier.name], ["Quantity", String(qty)]],
+        lines: [[`${qty} × ${tier.name} at ${money(tier.price)}`, tier.price * qty]],
+        subtotal: tier.price * qty, taxable: false, depositAllowed: false, noAddons: true, ticketId: tier.id, capacity: tier.capacity
+      };
+    }
     default: throw new PricingError("Unknown booking type.");
   }
 }
 
 /** Totals including add-ons, tax and the amount due now. */
 export function priceTotals(item, addonIds = [], plan = "full") {
-  const chosen = ADDONS.filter((a) => addonIds.includes(a.id));
+  const chosen = item.noAddons ? [] : ADDONS.filter((a) => addonIds.includes(a.id));
   const extras = chosen.map((a) => [a.label, Math.round(a.flat || item.subtotal * a.pct)]);
   const extrasTotal = extras.reduce((s, x) => s + x[1], 0);
   const tax = item.taxable ? Math.round((item.subtotal + extrasTotal) * TAX_RATE) : 0;

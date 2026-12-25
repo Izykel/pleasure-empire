@@ -1,5 +1,6 @@
 /* Staff / admin API. Every route except login requires a staff session. */
 import express from "express";
+import { saveUpload, listUploads } from "../uploads.js";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -7,10 +8,13 @@ import { db } from "../db.js";
 import { ROOT } from "../config.js";
 import { getCatalogue } from "../pricing.js";
 import { refundBooking, cancelBooking, chargeBalance, recordCharge, BookingError } from "../bookings.js";
-import { verifyPassword, hashPassword, createSession, destroySession, requireStaff, requireAdmin, rateLimit } from "../auth.js";
+import { verifyPassword, hashPassword, parseCookies, createSession, destroySession, requireStaff, requireAdmin, rateLimit } from "../auth.js";
 import { cleanBank, maskAccount } from "../banks.js";
 import { sendEmail } from "../email.js";
 import { allPromotions, cleanPromotion } from "../promotions.js";
+import { loadReceipt, receiptId, receiptPage, receiptNo, emailReceipt } from "../receipts.js";
+import { getSettings, cleanSettings, saveSettings } from "../settings.js";
+import { listEvents, cleanEvent, saveEvent, EVENT_CATEGORIES } from "../events.js";
 
 export const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -39,6 +43,22 @@ router.post("/login", rateLimit({ windowMs: 15 * 60e3, max: 8 }), wrap(async (re
 router.post("/logout", wrap(async (req, res) => { await destroySession(req, res, "staff"); res.json({ ok: true }); }));
 router.get("/me", (req, res) => res.json({ staff: req.staff || null }));
 
+router.post("/me/password", rateLimit({ windowMs: 15 * 60e3, max: 8 }), wrap(async (req, res) => {
+  if (!req.staff) return res.status(401).json({ error: "Staff sign-in required." });
+  const b = req.body || {}, next = String(b.next || "");
+  const row = await db.one("SELECT password_hash FROM staff WHERE id = $1", [req.staff.id]);
+  if (!row || !(await verifyPassword(String(b.current || ""), row.password_hash))) return res.status(400).json({ error: "Your current password is incorrect." });
+  if (next.length < 10) return res.status(400).json({ error: "Passwords must be at least 10 characters." });
+  if (next === String(b.current)) return res.status(400).json({ error: "Choose a password you haven't used here." });
+  await db.query("UPDATE staff SET password_hash = $2 WHERE id = $1", [req.staff.id, await hashPassword(next)]);
+  // Sign out every other session for this account; keep this one.
+  const token = parseCookies(req.headers.cookie).pe_staff || "";
+  const keep = crypto.createHash("sha256").update(token).digest("hex");
+  await db.query("DELETE FROM sessions WHERE kind = 'staff' AND subject_id = $1 AND token_hash <> $2", [req.staff.id, keep]);
+  await audit(req, "change_password", "staff", req.staff.id);
+  res.json({ ok: true });
+}));
+
 router.use(requireStaff);
 
 /* ---------- Dashboard ---------- */
@@ -58,7 +78,15 @@ router.get("/stats", wrap(async (_req, res) => {
     db.one("SELECT count(*) FILTER (WHERE status = 'Awaiting confirmation')::int AS confirm, count(*) FILTER (WHERE status = 'Awaiting payment')::int AS wire FROM bookings")
   ]);
   const bank = await db.one("SELECT label FROM bank_accounts WHERE is_default AND active");
-  res.json({ month, all, outstanding, enquiries, byKind, series, upcoming, recent, pending, receivingBank: bank ? bank.label : null });
+  // Needs attention: bank transfers past their 72-hour hold, and balances due within 14 days or overdue.
+  const [overdueWire, balancesDue] = await Promise.all([
+    db.many(`SELECT ref, title, due_now AS amount, created_at, traveller, reminder_wire_at FROM bookings
+             WHERE status = 'Awaiting payment' AND created_at < now() - interval '72 hours' ORDER BY created_at LIMIT 20`),
+    db.many(`SELECT ref, title, total - amount_paid AS amount, to_char(balance_due_date, 'YYYY-MM-DD') AS due, payment_method, traveller FROM bookings
+             WHERE plan = 'deposit' AND total > amount_paid AND status IN ('Confirmed','Awaiting confirmation')
+               AND balance_due_date <= current_date + 14 ORDER BY balance_due_date LIMIT 20`)
+  ]);
+  res.json({ month, all, outstanding, enquiries, byKind, series, upcoming, recent, pending, receivingBank: bank ? bank.label : null, overdueWire, balancesDue });
 }));
 
 /* ---------- Bookings ---------- */
@@ -103,7 +131,9 @@ router.get("/bookings.csv", wrap(async (req, res) => {
 async function bookingDetail(ref) {
   const b = await db.one("SELECT b.*, s.name AS assignee FROM bookings b LEFT JOIN staff s ON s.id = b.assigned_to WHERE b.ref = $1", [ref]);
   if (!b) return null;
-  b.payments = await db.many("SELECT * FROM payments WHERE booking_id = $1 ORDER BY created_at", [b.id]);
+  b.payments = await db.many(`SELECT p.*, to_char(p.received_on, 'YYYY-MM-DD') AS received_on, s.name AS recorded_by_name
+    FROM payments p LEFT JOIN staff s ON s.id = p.recorded_by WHERE p.booking_id = $1 ORDER BY p.created_at`, [b.id]);
+  b.payments.forEach((p) => { p.receipt_no = receiptNo(p.id); });
   b.history = await db.many(`SELECT a.action, a.detail, a.created_at, s.name AS staff FROM audit_log a LEFT JOIN staff s ON s.id = a.staff_id
                              WHERE a.entity = 'booking' AND a.entity_id = $1 ORDER BY a.created_at DESC LIMIT 30`, [ref]);
   b.customer = b.user_id ? await db.one("SELECT id, email, first_name, last_name, phone FROM users WHERE id = $1", [b.user_id]) : null;
@@ -140,14 +170,14 @@ router.post("/bookings/:ref/refund", wrap(async (req, res) => {
   const b = await getBooking(req.params.ref);
   const amount = Math.round(num(req.body && req.body.amount));
   if (amount <= 0 || amount > b.amount_paid - b.amount_refunded) return res.status(400).json({ error: `Refund must be between $1 and $${(b.amount_paid - b.amount_refunded).toLocaleString()}.` });
-  await refundBooking(b, amount, str(req.body.note, 300) || "Refund by staff");
+  await refundBooking(b, amount, str(req.body.note, 300) || "Refund by staff", req.staff.id);
   await audit(req, "refund", "booking", b.ref, { amount });
   res.json(await bookingDetail(b.ref));
 }));
 
 router.post("/bookings/:ref/cancel", wrap(async (req, res) => {
   const b = await getBooking(req.params.ref);
-  await cancelBooking(b, { refund: Boolean(req.body && req.body.refund), note: "Cancelled by staff" });
+  await cancelBooking(b, { refund: Boolean(req.body && req.body.refund), note: "Cancelled by staff", recordedBy: req.staff.id });
   await audit(req, "cancel", "booking", b.ref, { refund: Boolean(req.body && req.body.refund) });
   res.json(await bookingDetail(b.ref));
 }));
@@ -164,9 +194,140 @@ router.post("/bookings/:ref/mark-paid", wrap(async (req, res) => {
   const outstanding = b.total - b.amount_paid;
   const amount = Math.round(num(req.body && req.body.amount, outstanding));
   if (amount <= 0 || amount > outstanding) return res.status(400).json({ error: `Amount must be between $1 and $${outstanding.toLocaleString()}.` });
-  await recordCharge(b, { amount, provider: "wire", providerRef: `wire_${b.ref}_${crypto.randomBytes(4).toString("hex")}` });
-  await audit(req, "mark_paid", "booking", b.ref, { amount });
+  const reference = str(req.body.reference, 60);
+  if (reference.length < 3) return res.status(400).json({ error: "Enter the bank's reference for this transfer, as it appears on your statement." });
+  const receivedOn = str(req.body.received_on, 10);
+  const today = new Date().toISOString().slice(0, 10), booked = new Date(b.created_at).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedOn) || Number.isNaN(Date.parse(receivedOn))) return res.status(400).json({ error: "Enter the date the money arrived." });
+  if (receivedOn > today) return res.status(400).json({ error: "The date received can't be in the future." });
+  if (receivedOn < booked) return res.status(400).json({ error: "The date received can't be before the booking was made." });
+  // The same bank transfer must never be counted twice.
+  const dup = await db.one(`SELECT b.ref FROM payments p JOIN bookings b ON b.id = p.booking_id
+    WHERE p.provider = 'wire' AND p.kind = 'charge' AND lower(p.provider_ref) = lower($1)`, [reference]);
+  if (dup) return res.status(409).json({ error: `Bank reference ${reference} is already recorded on booking ${dup.ref}.` });
+  await recordCharge(b, { amount, provider: "wire", providerRef: reference, receivedOn, note: str(req.body.note, 300), recordedBy: req.staff.id });
+  await audit(req, "mark_paid", "booking", b.ref, { amount, reference, received: receivedOn });
   res.json(await bookingDetail(b.ref));
+}));
+
+/* ---------- Payments ledger ---------- */
+const METHOD_SQL = { card: "p.kind = 'charge' AND p.provider IN ('stripe','mock')", wire: "p.kind = 'charge' AND p.provider = 'wire'", refund: "p.kind = 'refund'" };
+const paymentMethodLabel = (p) => p.kind === "refund" ? "Refund" : p.provider === "wire" ? "Bank transfer" : p.provider === "mock" ? "Card (demo)" : p.provider === "stripe" ? "Card" : p.provider;
+
+function paymentFilters(q) {
+  const where = [], params = [];
+  const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+  if (day(q.from)) { params.push(day(q.from)); where.push(`p.received_on >= $${params.length}::date`); }
+  if (day(q.to)) { params.push(day(q.to)); where.push(`p.received_on <= $${params.length}::date`); }
+  if (METHOD_SQL[q.method]) where.push(METHOD_SQL[q.method]);
+  if (q.q) {
+    params.push(`%${str(q.q, 80).toLowerCase()}%`);
+    where.push(`(lower(b.ref) LIKE $${params.length} OR lower(coalesce(p.provider_ref,'')) LIKE $${params.length} OR lower(b.traveller->>'email') LIKE $${params.length}
+      OR lower((b.traveller->>'first') || ' ' || (b.traveller->>'last')) LIKE $${params.length})`);
+  }
+  return { sql: where.length ? "WHERE " + where.join(" AND ") : "", params };
+}
+const PAYMENT_SELECT = `SELECT p.id, p.kind, p.amount, p.provider, p.provider_ref, p.note, p.created_at, to_char(p.received_on, 'YYYY-MM-DD') AS received_on,
+  b.ref, b.title, b.kind AS booking_kind, b.traveller, b.card_brand, b.card_last4, s.name AS recorded_by_name
+  FROM payments p JOIN bookings b ON b.id = p.booking_id LEFT JOIN staff s ON s.id = p.recorded_by`;
+
+router.get("/payments", wrap(async (req, res) => {
+  const { sql, params } = paymentFilters(req.query);
+  const [rows, sums] = await Promise.all([
+    db.many(`${PAYMENT_SELECT} ${sql} ORDER BY p.received_on DESC, p.created_at DESC LIMIT 500`, params),
+    db.one(`SELECT count(*)::int AS n,
+        COALESCE(sum(p.amount) FILTER (WHERE p.kind = 'charge'), 0)::int AS received,
+        COALESCE(sum(p.amount) FILTER (WHERE p.kind = 'charge' AND p.provider = 'wire'), 0)::int AS wire,
+        COALESCE(sum(p.amount) FILTER (WHERE p.kind = 'charge' AND p.provider <> 'wire'), 0)::int AS card,
+        COALESCE(sum(p.amount) FILTER (WHERE p.kind = 'refund'), 0)::int AS refunded
+      FROM payments p JOIN bookings b ON b.id = p.booking_id ${sql}`, params)
+  ]);
+  res.json({ rows: rows.map((p) => ({ ...p, method: paymentMethodLabel(p), receipt_no: receiptNo(p.id) })), totals: { ...sums, net: sums.received - sums.refunded }, limited: rows.length === 500 });
+}));
+
+router.get("/payments.csv", wrap(async (req, res) => {
+  const { sql, params } = paymentFilters(req.query);
+  const rows = await db.many(`${PAYMENT_SELECT} ${sql} ORDER BY p.received_on DESC, p.created_at DESC`, params);
+  const cols = ["date_received", "receipt", "booking_ref", "guest", "email", "booking", "method", "type", "amount", "reference", "note", "recorded_by", "recorded_at"];
+  const cell = (v) => { const s = v instanceof Date ? v.toISOString() : String(v ?? ""); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
+  const csv = [cols.join(",")].concat(rows.map((p) => [p.received_on, receiptNo(p.id), p.ref, `${p.traveller.first} ${p.traveller.last}`, p.traveller.email, p.title,
+    paymentMethodLabel(p), p.kind, p.kind === "refund" ? -p.amount : p.amount, p.provider_ref, p.note, p.recorded_by_name || "system", p.created_at].map(cell).join(","))).join("\n");
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(csv);
+}));
+
+/* ---------- Receipts ---------- */
+router.get("/receipts/:no", wrap(async (req, res) => {
+  const id = receiptId(req.params.no);
+  const r = id && await loadReceipt(id);
+  if (!r) return res.status(404).type("text/plain").send("Receipt not found.");
+  res.type("html").send(receiptPage(r, { back: `/admin/#/bookings/${encodeURIComponent(r.b.ref)}` }));
+}));
+
+router.post("/receipts/:no/email", wrap(async (req, res) => {
+  const id = receiptId(req.params.no);
+  const r = id && await loadReceipt(id);
+  if (!r) return res.status(404).json({ error: "Receipt not found." });
+  await emailReceipt(id);
+  await audit(req, "email_receipt", "booking", r.b.ref, { receipt: r.no });
+  res.json({ ok: true, to: r.b.traveller.email });
+}));
+
+/* ---------- Settings ---------- */
+router.get("/settings", wrap(async (_req, res) => res.json(await getSettings())));
+
+router.put("/settings", requireAdmin, wrap(async (req, res) => {
+  const { values, error } = cleanSettings(req.body || {});
+  if (error) return res.status(400).json({ error });
+  const before = await getSettings();
+  await saveSettings(values, req.staff.id);
+  const changed = Object.keys(values).filter((k) => values[k] !== before[k]);
+  if (changed.length) await audit(req, "update", "settings", null, Object.fromEntries(changed.map((k) => [k, values[k] || "(cleared)"])));
+  res.json(await getSettings());
+}));
+
+/* ---------- Events ---------- */
+router.get("/events", wrap(async (_req, res) => res.json({ events: await listEvents({ includeInactive: true }), categories: EVENT_CATEGORIES })));
+
+async function putEvent(req, res, id) {
+  const clean = cleanEvent(req.body || {});
+  if (clean.error) return res.status(400).json({ error: clean.error });
+  if (!id) {
+    const base = slug(`${clean.event.title}-${clean.event.city}`) || "event";
+    id = base;
+    for (let n = 2; await db.one("SELECT id FROM events WHERE id = $1", [id]); n++) id = `${base}-${n}`;
+  } else if (!(await db.one("SELECT id FROM events WHERE id = $1", [id]))) return res.status(404).json({ error: "Event not found." });
+  await saveEvent(id, clean);
+  await audit(req, req.params.id ? "update" : "create", "event", id, { title: clean.event.title, date: clean.event.starts_on, tickets: clean.tickets.length });
+  res.status(req.params.id ? 200 : 201).json((await listEvents({ includeInactive: true })).find((e) => e.id === id));
+}
+router.post("/events", wrap((req, res) => putEvent(req, res, null)));
+router.put("/events/:id", wrap((req, res) => putEvent(req, res, str(req.params.id, 80))));
+
+/* ---------- Newsletter subscribers ---------- */
+// Everyone who opted in: from the footer form or from their account settings.
+const SUBSCRIBERS_SQL = `SELECT email, min(since) AS since, bool_or(account) AS account, max(name) AS name FROM (
+    SELECT n.email, n.created_at AS since, false AS account, NULL AS name FROM newsletter n
+    UNION ALL SELECT u.email, u.created_at, true, u.first_name || ' ' || u.last_name FROM users u WHERE u.newsletter
+  ) x GROUP BY email ORDER BY min(since) DESC`;
+
+router.get("/subscribers", wrap(async (_req, res) => res.json(await db.many(SUBSCRIBERS_SQL))));
+
+router.get("/subscribers.csv", wrap(async (_req, res) => {
+  const rows = await db.many(SUBSCRIBERS_SQL);
+  const cell = (v) => { const s = v instanceof Date ? v.toISOString() : String(v ?? ""); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="subscribers-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send([["email", "name", "has_account", "subscribed_on"].join(",")].concat(rows.map((r) => [r.email, r.name, r.account ? "yes" : "no", r.since].map(cell).join(","))).join("\n"));
+}));
+
+router.post("/subscribers/remove", wrap(async (req, res) => {
+  const email = str(req.body && req.body.email, 160).toLowerCase();
+  await db.query("DELETE FROM newsletter WHERE email = $1", [email]);
+  await db.query("UPDATE users SET newsletter = false WHERE email = $1", [email]);
+  await audit(req, "unsubscribe", "subscriber", email);
+  res.json({ ok: true });
 }));
 
 /* ---------- Enquiries ---------- */
@@ -210,15 +371,12 @@ router.get("/customers/:id", wrap(async (req, res) => {
 /* ---------- Catalogue ---------- */
 router.get("/catalog", wrap(async (_req, res) => res.json(await getCatalogue({ includeInactive: true }))));
 
-router.get("/images", (_req, res) => {
+router.get("/images", wrap(async (_req, res) => {
   const list = [];
-  for (const dir of ["", "uploads"]) {
-    const p = path.join(IMG_DIR, dir);
-    if (!fs.existsSync(p)) continue;
-    for (const f of fs.readdirSync(p)) if (/\.(jpe?g|png|webp|avif)$/i.test(f)) list.push(`assets/img/${dir ? dir + "/" : ""}${f}`);
-  }
-  res.json(list);
-});
+  const p = IMG_DIR;
+  if (fs.existsSync(p)) for (const f of fs.readdirSync(p)) if (/\.(jpe?g|png|webp|avif)$/i.test(f)) list.push(`assets/img/${f}`);
+  res.json([...(await listUploads()), ...list]);
+}));
 
 router.post("/images", express.json({ limit: "8mb" }), wrap(async (req, res) => {
   const m = /^data:image\/(jpeg|png|webp|avif);base64,(.+)$/.exec(String((req.body && req.body.data) || ""));
@@ -228,11 +386,10 @@ router.post("/images", express.json({ limit: "8mb" }), wrap(async (req, res) => 
   const magic = buf.subarray(0, 12).toString("hex");
   const okType = { jpeg: magic.startsWith("ffd8ff"), png: magic.startsWith("89504e47"), webp: magic.startsWith("52494646") && magic.slice(16, 24) === "57454250", avif: buf.subarray(4, 12).toString() === "ftypavif" }[m[1]];
   if (!okType) return res.status(400).json({ error: "That file doesn't look like a valid image." });
-  const dir = path.join(IMG_DIR, "uploads"); fs.mkdirSync(dir, { recursive: true });
   const name = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${m[1] === "jpeg" ? "jpg" : m[1]}`;
-  fs.writeFileSync(path.join(dir, name), buf);
+  const saved = await saveUpload(name, buf, req.staff && req.staff.id);
   await audit(req, "upload", "image", name);
-  res.status(201).json({ path: `assets/img/uploads/${name}` });
+  res.status(201).json({ path: saved });
 }));
 
 const list = (v) => (Array.isArray(v) ? v : String(v || "").split("\n")).map((x) => str(x, 300)).filter(Boolean).slice(0, 30);

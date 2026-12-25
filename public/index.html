@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
 </head>
-<body>
+<body data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
   <header data-header></header>
 
@@ -21,7 +21,7 @@
     <section class="hero" aria-label="Introduction">
       <div class="hero-media"><img src="assets/img/red-sea.webp" alt="Pearl-shaped overwater villas curving across a turquoise lagoon at sunset on the Red Sea" fetchpriority="high"></div>
       <div class="container hero-content">
-        <p class="eyebrow reveal">Private Travel House · Est. 2009</p>
+        <p class="eyebrow reveal">Travels and Experience · Est. 2009</p>
         <h1 class="reveal d1">The world, <em>privately</em> arranged.</h1>
         <p class="lead reveal d2">Bespoke journeys, private jet charters, First Class flights and the finest suites on earth, all arranged by one dedicated travel designer.</p>
         <div class="hero-ctas reveal d3">
@@ -177,6 +177,17 @@
       </div>
     </section>
 
+    <!-- EVENTS (shown when the admin has events on sale) -->
+    <section class="section bg-tint" id="home-events" aria-labelledby="ev-title" hidden>
+      <div class="container">
+        <div class="section-head">
+          <div class="reveal"><p class="eyebrow">Upcoming Events</p><h2 id="ev-title">Raves, carnivals <em>&amp; hangouts</em></h2></div>
+          <p class="lead reveal d1">Our own nights out, from sunset raves to carnival weekends. Tickets go fast. <a class="link" style="font-size:11px" href="events.html">All events</a></p>
+        </div>
+        <div class="grid grid-3" id="home-events-grid"></div>
+      </div>
+    </section>
+
     <!-- WHY / TRUST -->
     <section class="section bg-green on-dark" aria-labelledby="why-title">
       <div class="container">
@@ -189,19 +200,19 @@
           <div class="grid grid-2">
             <div class="feature reveal">
               <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="22" cy="16" r="7"/><path d="M8 40c2-8 8-12 14-12s12 4 14 12"/></svg>
-              <h4>A dedicated designer</h4><p>One expert from first call to homecoming, reachable directly 24/7.</p>
+              <h3>A dedicated designer</h3><p>One expert from first call to homecoming, reachable directly 24/7.</p>
             </div>
             <div class="feature reveal d1">
               <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M22 4l15 6v11c0 9-6.5 16-15 19C13.5 37 7 30 7 21V10z"/><path d="M15 22l5 5 9-10"/></svg>
-              <h4>Fully protected</h4><p>ATOL and IATA accredited. Your money is held in trust until you travel.</p>
+              <h3>Fully protected</h3><p>ATOL and IATA accredited. Your money is held in trust until you travel.</p>
             </div>
             <div class="feature reveal">
               <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M22 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/></svg>
-              <h4>Preferred-partner privileges</h4><p>Upgrades, resort credits and early check-in at more than 1,800 hotels.</p>
+              <h3>Preferred-partner privileges</h3><p>Upgrades, resort credits and early check-in at more than 1,800 hotels.</p>
             </div>
             <div class="feature reveal d1">
               <svg class="ico" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="22" cy="22" r="17"/><path d="M22 11v11l7 5"/></svg>
-              <h4>Flexible by design</h4><p>Free changes up to 60 days before departure on most journeys.</p>
+              <h3>Flexible by design</h3><p>Free changes up to 60 days before departure on most journeys.</p>
             </div>
           </div>
         </div>
@@ -271,6 +282,7 @@
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/pages.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const { $, $$ } = PE;

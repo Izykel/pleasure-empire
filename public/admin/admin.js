@@ -29,7 +29,7 @@
   }
   const fail = (err) => toast(err.message, true);
 
-  const STATUS_CLASS = { "Confirmed": "", "Completed": "", "Awaiting confirmation": "warn", "Awaiting payment": "warn", "Pending payment": "muted-p", "Cancelled": "muted-p", "New": "warn", "In progress": "info", "Closed": "muted-p", "Live": "", "Scheduled": "info", "Ended": "muted-p", "Paused": "muted-p", "Journey hidden": "warn" };
+  const STATUS_CLASS = { "Confirmed": "", "Completed": "", "Awaiting confirmation": "warn", "Awaiting payment": "warn", "Pending payment": "muted-p", "Cancelled": "muted-p", "New": "warn", "In progress": "info", "Closed": "muted-p", "Live": "", "Scheduled": "info", "Ended": "muted-p", "Paused": "muted-p", "Journey hidden": "warn", "Refund": "muted-p", "On sale": "", "Sold out": "warn", "Sales closed": "muted-p", "Hidden": "muted-p" };
   const pill = (s) => `<span class="pill ${STATUS_CLASS[s] ?? ""}">${esc(s)}</span>`;
   const logo = '<svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="19" stroke="currentColor" stroke-width="1"/><path d="M13 29V11h7.5a5.5 5.5 0 010 11H13" stroke="currentColor" stroke-width="1.3"/><path d="M20 6l1.6 3.2L25 10l-3.4.8L20 14l-1.6-3.2L15 10l3.4-.8z" fill="#c5a059"/></svg>';
 
@@ -62,7 +62,7 @@
   }
 
   /* ---------- Shell ---------- */
-  const NAV = [["dashboard", "Dashboard"], ["bookings", "Bookings"], ["enquiries", "Enquiries"], ["customers", "Customers"], ["catalogue", "Catalogue"], ["promotions", "Promotions"], ["banks", "Bank accounts"], ["sep"], ["staff", "Staff"], ["activity", "Activity log"]];
+  const NAV = [["dashboard", "Dashboard"], ["bookings", "Bookings"], ["payments", "Payments"], ["enquiries", "Enquiries"], ["customers", "Customers"], ["catalogue", "Catalogue"], ["promotions", "Promotions"], ["events", "Events"], ["subscribers", "Subscribers"], ["banks", "Bank accounts"], ["whatsapp", "WhatsApp"], ["sep"], ["staff", "Staff"], ["activity", "Activity log"]];
   function shell() {
     app.innerHTML = `
       <div class="a-shell">
@@ -70,10 +70,23 @@
           <a class="brand" href="#/dashboard">${logo}<span class="brand-name">Pleasure Empire<small>Staff Console</small></span></a>
           <nav class="a-nav" aria-label="Admin">${NAV.map(([id, l]) => id === "sep" ? '<div class="sep"></div>' : `<a href="#/${id}" data-nav="${id}">${l}<span class="count" data-count="${id}" hidden></span></a>`).join("")}
             <div class="sep"></div><a href="/" target="_blank" rel="noopener">View website ↗</a></nav>
-          <div class="a-user"><strong>${esc(me.name)}</strong>${esc(me.email)} · ${esc(me.role)}<br><button id="logout">Sign out</button></div>
+          <div class="a-user"><strong>${esc(me.name)}</strong>${esc(me.email)} · ${esc(me.role)}<br><button id="chpw">Change password</button><br><button id="logout">Sign out</button></div>
         </aside>
         <main class="a-main" id="view"></main>
       </div>`;
+    $("#chpw").addEventListener("click", () => {
+      const d = drawer("Change your password", `<form id="cpf">${fld("current", "Current password", "", 'type="password" autocomplete="current-password" required')}
+        ${fld("next", "New password (min. 10 characters)", "", 'type="password" autocomplete="new-password" minlength="10" required')}
+        ${fld("again", "Repeat new password", "", 'type="password" autocomplete="new-password" minlength="10" required')}
+        <p class="small muted">You'll stay signed in here. Any other device signed in to your account will be signed out.</p>
+        <div class="actions"><button class="btn" type="submit">Change password</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div></form>`);
+      $("#cpf", d).addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if ($("#f-next", d).value !== $("#f-again", d).value) return toast("The new passwords don't match.");
+        try { await api("/api/admin/me/password", { method: "POST", body: { current: $("#f-current", d).value, next: $("#f-next", d).value } }); closeDrawer(); toast("Password changed."); }
+        catch (err) { fail(err); }
+      });
+    });
     $("#logout").addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST", body: {} }).catch(() => {}); me = null; location.hash = ""; renderLogin(); });
   }
   function setNav(id) {
@@ -106,11 +119,15 @@
       if (view === "dashboard") await viewDashboard(v);
       else if (view === "bookings" && id) await viewBooking(v, decodeURIComponent(id));
       else if (view === "bookings") await viewBookings(v);
+      else if (view === "payments") await viewPayments(v);
       else if (view === "enquiries") await viewEnquiries(v);
       else if (view === "customers") await viewCustomers(v, id);
       else if (view === "catalogue") await viewCatalogue(v, id || "journeys");
       else if (view === "promotions") await viewPromotions(v);
       else if (view === "banks") await viewBanks(v);
+      else if (view === "subscribers") await viewSubscribers(v);
+      else if (view === "events") await viewEvents(v);
+      else if (view === "whatsapp") await viewWhatsApp(v);
       else if (view === "staff") await viewStaff(v);
       else if (view === "activity") await viewActivity(v);
       else v.innerHTML = top("Not found");
@@ -134,6 +151,10 @@
         <div class="a-card kpi"><span class="label">Needs attention</span><div class="v">${s.pending.confirm + s.pending.wire + s.enquiries.new}</div>
           <div class="hint"><a href="#/bookings?status=Awaiting%20confirmation">${s.pending.confirm} charter${s.pending.confirm === 1 ? "" : "s"} to confirm</a> · ${s.pending.wire} wire · <a href="#/enquiries">${s.enquiries.new} new enquir${s.enquiries.new === 1 ? "y" : "ies"}</a></div></div>
       </div>
+      ${s.overdueWire.length || s.balancesDue.length ? `<div class="a-card attention" style="margin-bottom:18px"><h2>Needs attention</h2>
+        ${s.overdueWire.length ? `<p class="label">Bank transfers past the 72-hour hold</p><ul class="timeline">${s.overdueWire.map((b) => `<li><a href="#/bookings/${encodeURIComponent(b.ref)}"><span class="ref-code">${esc(b.ref)}</span> · ${esc(b.traveller.first)} ${esc(b.traveller.last)} · ${money(b.amount)}</a><br><span class="muted">Booked ${fmtDT(b.created_at)}${b.reminder_wire_at ? " · reminder sent" : ""}. Check your bank, then record the transfer or cancel the booking.</span></li>`).join("")}</ul>` : ""}
+        ${s.balancesDue.length ? `<p class="label" ${s.overdueWire.length ? 'style="margin-top:16px"' : ""}>Balances due in the next 14 days</p><ul class="timeline">${s.balancesDue.map((b) => `<li><a href="#/bookings/${encodeURIComponent(b.ref)}"><span class="ref-code">${esc(b.ref)}</span> · ${esc(b.traveller.first)} ${esc(b.traveller.last)} · ${money(b.amount)}</a><br><span class="muted">${b.due < isoDay(new Date()) ? `<strong style="color:#9b2c2c;font-weight:500">Overdue since ${fmtDate(b.due)}</strong>` : `Due ${fmtDate(b.due)}`} · ${b.payment_method === "wire" ? "bank transfer" : "card"}</span></li>`).join("")}</ul>` : ""}
+      </div>` : ""}
       <div class="a-grid a-two" style="margin-bottom:18px">
         <div class="a-card"><h2>Booked value, last 6 months</h2>
           <div class="chart" role="img" aria-label="Booked value by month: ${s.series.map((x) => `${monthName(x.month)} ${money(x.value)}`).join(", ")}">
@@ -170,7 +191,7 @@
       <div class="filters">
         <input class="input search" id="bq" type="search" placeholder="Search ref, guest, email or trip" value="${esc(bState.q)}" aria-label="Search bookings">
         <select id="bs" aria-label="Status"><option value="">All statuses</option>${data.statuses.map((s) => `<option ${s === bState.status ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
-        <select id="bk" aria-label="Service"><option value="">All services</option>${["Journey", "Hotel", "Private Jet", "Flight"].map((k) => `<option ${k === bState.kind ? "selected" : ""}>${k}</option>`).join("")}</select>
+        <select id="bk" aria-label="Service"><option value="">All services</option>${["Journey", "Hotel", "Private Jet", "Flight", "Event"].map((k) => `<option ${k === bState.kind ? "selected" : ""}>${k}</option>`).join("")}</select>
       </div>
       <div class="a-table-wrap"><table class="a-table">
         <thead><tr><th>Ref</th><th>Guest</th><th>Booking</th><th>Travel</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th>Owner</th></tr></thead>
@@ -221,9 +242,12 @@
             <dl class="kv"><dt>Name</dt><dd>${esc(t.first)} ${esc(t.last)}${b.customer ? ` · <a class="link" style="font-size:11px" href="#/customers/${b.customer.id}">Customer profile</a>` : ""}</dd>
               <dt>Email</dt><dd><a href="mailto:${esc(t.email)}">${esc(t.email)}</a></dd><dt>Phone</dt><dd><a href="tel:${esc(t.phone)}">${esc(t.phone)}</a></dd><dt>Country</dt><dd>${esc(t.country || "—")}</dd></dl></div>
           <div class="a-card"><h2>Payments</h2>
-            ${b.payments.length ? `<table class="a-table"><thead><tr><th>Date</th><th>Type</th><th>Provider</th><th class="num">Amount</th></tr></thead><tbody>
-              ${b.payments.map((p) => `<tr style="cursor:default"><td>${fmtDT(p.created_at)}</td><td>${p.kind === "refund" ? "Refund" : "Charge"}${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</td><td>${esc(p.provider)}${p.provider_ref ? `<div class="muted ref-code">${esc(p.provider_ref.slice(0, 24))}</div>` : ""}</td><td class="num">${p.kind === "refund" ? "−" : ""}${money(p.amount)}</td></tr>`).join("")}
-            </tbody></table>` : `<p class="muted">No payments recorded yet.</p>`}</div>
+            ${b.payments.length ? `<div style="overflow-x:auto"><table class="a-table"><thead><tr><th>Received</th><th>Method</th><th>Reference</th><th class="num">Amount</th><th>Receipt</th></tr></thead><tbody>
+              ${b.payments.map((p) => `<tr style="cursor:default"><td>${fmtDate(p.received_on || p.created_at)}<div class="muted">${esc(p.recorded_by_name ? `by ${p.recorded_by_name}` : "automatic")}</div></td>
+                <td>${esc(methodLabel(p))}${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</td>
+                <td class="ref-code">${p.provider_ref ? esc(p.provider_ref.slice(0, 32)) : "—"}</td><td class="num">${money(p.kind === "refund" ? -p.amount : p.amount)}</td>
+                <td><a class="link" style="font-size:11px" href="/api/admin/receipts/${esc(p.receipt_no)}" target="_blank" rel="noopener">${esc(p.receipt_no)}</a><div><button class="link-btn" data-resend="${esc(p.receipt_no)}">Email again</button></div></td></tr>`).join("")}
+            </tbody></table></div>` : `<p class="muted">No payments recorded yet.</p>`}</div>
           <div class="a-card"><h2>History</h2>
             ${b.history.length ? `<ul class="timeline">${b.history.map((h) => `<li><strong style="font-weight:500">${esc(h.action.replace("_", " "))}</strong> by ${esc(h.staff || "system")} · ${fmtDT(h.created_at)}<div class="muted">${esc(Object.entries(h.detail || {}).filter(([, x]) => x !== undefined && x !== null).map(([k, x]) => `${k}: ${x}`).join(" · "))}</div></li>`).join("")}</ul>` : `<p class="muted">No staff actions yet.</p>`}</div>
         </div>
@@ -237,8 +261,8 @@
             ${b.bank ? `<details style="margin-top:12px"><summary class="small" style="cursor:pointer">Bank details given to the guest</summary><dl class="kv" style="margin-top:10px;font-size:13px">${bankPairs(b.bank).map(([k, x]) => `<dt>${esc(k)}</dt><dd class="ref-code">${esc(x)}</dd>`).join("")}<dt>Reference</dt><dd class="ref-code">${esc(b.ref)}</dd></dl></details>` : ""}
             <p class="small muted" style="margin:12px 0 0">Plan: ${b.plan === "deposit" ? "20% deposit" : "paid in full"} · Method: ${esc(b.payment_method)}${b.card_last4 ? ` · ${esc(b.card_brand)} •••• ${esc(b.card_last4)}` : ""}</p>
             <div class="actions" style="margin-top:18px">
-              ${!cancelled && outstanding > 0 && b.plan === "deposit" && b.amount_paid > 0 ? `<button class="btn btn-sm" data-act="charge">Charge balance ${money(outstanding)}</button>` : ""}
-              ${!cancelled && outstanding > 0 ? `<button class="btn btn-ghost btn-sm" data-act="mark">Record payment received</button>` : ""}
+              ${!cancelled && outstanding > 0 && b.plan === "deposit" && b.amount_paid > 0 && b.payment_method !== "wire" ? `<button class="btn btn-sm" data-act="charge">Charge balance ${money(outstanding)}</button>` : ""}
+              ${!cancelled && outstanding > 0 ? `<button class="btn btn-ghost btn-sm" data-act="mark">Record bank transfer</button>` : ""}
               ${net > 0 ? `<button class="btn btn-ghost btn-sm" data-act="refund">Refund…</button>` : ""}
               ${!cancelled ? `<button class="btn btn-ghost btn-sm" data-act="cancel">Cancel booking</button>` : ""}
             </div>
@@ -255,6 +279,11 @@
         </div>
       </div>`;
 
+    $$("[data-resend]", v).forEach((btn) => btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try { const r = await api(`/api/admin/receipts/${encodeURIComponent(btn.dataset.resend)}/email`, { method: "POST", body: {} }); toast(`Receipt ${btn.dataset.resend} sent to ${r.to}.`); }
+      catch (err) { fail(err); } finally { btn.disabled = false; }
+    }));
     $("#manage").addEventListener("submit", async (e) => {
       e.preventDefault();
       const body = { assigned_to: $("#m-assign").value || null, internal_notes: $("#m-notes").value };
@@ -271,9 +300,18 @@
         if (confirm(`Charge the remaining ${money(outstanding)} to the guest's saved payment method?`)) post("charge-balance", {}, "Balance collected.");
       } else if (act === "mark") {
         af.hidden = false;
-        af.innerHTML = `<div class="field"><label for="a-amt">Amount received (USD)</label><input id="a-amt" type="number" min="1" max="${outstanding}" value="${outstanding}"></div>
+        const today = new Date().toISOString().slice(0, 10);
+        af.innerHTML = `<p class="small muted" style="margin:0 0 12px">Record it once the money shows on the bank statement. Copy the details from the statement.</p>
+          <div class="form-row"><div class="field"><label for="a-amt">Amount received (USD)</label><input id="a-amt" type="number" min="1" max="${outstanding}" value="${outstanding}" required></div>
+          <div class="field"><label for="a-date">Date received</label><input id="a-date" type="date" max="${today}" min="${d10(b.created_at)}" value="${today}" required></div></div>
+          <div class="field"><label for="a-ref">Bank reference</label><input id="a-ref" maxlength="60" autocomplete="off" required placeholder="Transaction ID on the statement"></div>
+          <div class="field"><label for="a-note">Note (optional)</label><input id="a-note" maxlength="300" placeholder="e.g. Paid by the guest's company, bank fee deducted"></div>
           <div class="actions"><button class="btn btn-sm" type="submit">Record payment</button><button class="btn btn-ghost btn-sm" type="button" data-x>Cancel</button></div>`;
-        af.onsubmit = (e) => { e.preventDefault(); post("mark-paid", { amount: +$("#a-amt").value }, "Payment recorded."); };
+        af.onsubmit = (e) => {
+          e.preventDefault();
+          if ($("#a-ref").value.trim().length < 3) { toast("Enter the bank reference from the statement.", true); $("#a-ref").focus(); return; }
+          post("mark-paid", { amount: +$("#a-amt").value, received_on: $("#a-date").value, reference: $("#a-ref").value.trim(), note: $("#a-note").value.trim() }, "Payment recorded.");
+        };
       } else if (act === "refund") {
         af.hidden = false;
         af.innerHTML = `<div class="field"><label for="a-amt">Refund amount (USD), up to ${money(net)}</label><input id="a-amt" type="number" min="1" max="${net}" value="${net}"></div>
@@ -290,6 +328,62 @@
       const x = $("[data-x]", af); if (x) x.addEventListener("click", () => { af.hidden = true; af.innerHTML = ""; });
       const first = $("input", af); if (first) first.focus();
     }));
+  }
+
+  /* ---------- Payments ledger ---------- */
+  const methodLabel = (p) => p.method || (p.kind === "refund" ? "Refund" : p.provider === "wire" ? "Bank transfer" : p.provider === "mock" ? "Card (demo)" : p.provider === "stripe" ? "Card" : p.provider);
+  const isoDay = (d) => d.toISOString().slice(0, 10);
+  const pState = { from: isoDay(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), 1))), to: isoDay(new Date()), method: "", q: "" };
+
+  async function viewPayments(v) {
+    const qs = new URLSearchParams(pState);
+    const data = await api(`/api/admin/payments?${qs}`);
+    const t = data.totals;
+    const preset = (label, from, to) => `<button class="btn btn-ghost btn-sm" type="button" data-from="${from}" data-to="${to}">${label}</button>`;
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    v.innerHTML = top("Payments", "Every payment received and refunded, by the date the money arrived.", `<a class="btn btn-ghost btn-sm" href="/api/admin/payments.csv?${qs}">Export CSV</a>`) + `
+      <div class="a-grid a-kpis">
+        <div class="a-card kpi"><span class="label">Received</span><div class="v gold">${money(t.received)}</div><div class="hint">${money(t.card)} card · ${money(t.wire)} bank transfer</div></div>
+        <div class="a-card kpi"><span class="label">Refunded</span><div class="v">${money(t.refunded)}</div></div>
+        <div class="a-card kpi"><span class="label">Net</span><div class="v">${money(t.net)}</div></div>
+        <div class="a-card kpi"><span class="label">Payments</span><div class="v">${t.n}</div><div class="hint">in this period</div></div>
+      </div>
+      <div class="filters">
+        <label class="small muted" for="pf-from">From</label><input class="input" id="pf-from" type="date" value="${esc(pState.from)}">
+        <label class="small muted" for="pf-to">To</label><input class="input" id="pf-to" type="date" value="${esc(pState.to)}">
+        <select id="pf-method" aria-label="Method"><option value="">All methods</option>${[["card", "Card"], ["wire", "Bank transfer"], ["refund", "Refunds"]].map(([k, l]) => `<option value="${k}" ${k === pState.method ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <input class="input search" id="pf-q" type="search" placeholder="Search ref, guest, email or bank reference" value="${esc(pState.q)}" aria-label="Search payments">
+      </div>
+      <div class="filters">
+        ${preset("This month", isoDay(new Date(Date.UTC(y, m, 1))), isoDay(now))}
+        ${preset("Last month", isoDay(new Date(Date.UTC(y, m - 1, 1))), isoDay(new Date(Date.UTC(y, m, 0))))}
+        ${preset("Last 30 days", isoDay(new Date(now - 29 * 864e5)), isoDay(now))}
+        ${preset("This year", isoDay(new Date(Date.UTC(y, 0, 1))), isoDay(now))}
+        ${preset("All time", "", "")}
+      </div>
+      <div class="a-table-wrap"><table class="a-table">
+        <thead><tr><th>Received</th><th>Booking</th><th>Guest</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead>
+        <tbody>${data.rows.length ? data.rows.map((p) => `
+          <tr data-ref="${esc(p.ref)}" tabindex="0">
+            <td>${fmtDate(p.received_on)}<div class="muted">${esc(p.recorded_by_name ? `by ${p.recorded_by_name}` : "automatic")}</div></td>
+            <td class="ref-code">${esc(p.ref)}<div class="muted" style="font-family:inherit">${esc(p.title)}</div></td>
+            <td>${esc(p.traveller.first)} ${esc(p.traveller.last)}<div class="muted">${esc(p.traveller.email)}</div></td>
+            <td>${p.kind === "refund" ? pill("Refund") : esc(p.method)}${p.kind !== "refund" && p.provider !== "wire" && p.card_last4 ? `<div class="muted">${esc(p.card_brand || "")} •••• ${esc(p.card_last4)}</div>` : ""}${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</td>
+            <td class="ref-code">${p.provider_ref ? esc(p.provider_ref.slice(0, 32)) : "—"}</td>
+            <td class="num">${money(p.kind === "refund" ? -p.amount : p.amount)}<div class="muted ref-code">${esc(p.receipt_no)}</div></td>
+          </tr>`).join("") : `<tr class="empty-row"><td colspan="6">No payments match these filters.</td></tr>`}</tbody>
+      </table></div>
+      ${data.limited ? `<p class="small muted" style="margin-top:12px">Showing the latest 500. Narrow the dates, or export the CSV for everything.</p>` : ""}`;
+    const reload = () => viewPayments(v).then(bindMenu);
+    $("#pf-from").addEventListener("change", (e) => { pState.from = e.target.value; reload(); });
+    $("#pf-to").addEventListener("change", (e) => { pState.to = e.target.value; reload(); });
+    $("#pf-method").addEventListener("change", (e) => { pState.method = e.target.value; reload(); });
+    let tm; $("#pf-q").addEventListener("input", (e) => { clearTimeout(tm); tm = setTimeout(() => { pState.q = e.target.value; reload().then(() => { const q = $("#pf-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 300); });
+    $$("[data-from]", v).forEach((b) => b.addEventListener("click", () => { pState.from = b.dataset.from; pState.to = b.dataset.to; reload(); }));
+    $$("tr[data-ref]", v).forEach((tr) => {
+      const go = () => { location.hash = `#/bookings/${encodeURIComponent(tr.dataset.ref)}`; };
+      tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
   }
 
   /* ---------- Enquiries ---------- */
@@ -558,6 +652,131 @@
   /* ---------- Bank accounts ---------- */
   const bankPairs = (a) => [["Account holder", a.accountName ?? a.account_name], ["Bank", a.bankName ?? a.bank_name], ["Bank address", a.bankAddress ?? a.bank_address],
     ["Account number", a.accountNumber ?? a.account_number], ["Routing / sort code", a.routingNumber ?? a.routing_number], ["IBAN", a.iban], ["SWIFT / BIC", a.swift], ["Currency", a.currency]].filter(([, x]) => x);
+
+  /* ---------- WhatsApp settings ---------- */
+  async function viewWhatsApp(v) {
+    const st = await api("/api/admin/settings");
+    const admin = me.role === "admin";
+    const num = st.whatsapp_support_number;
+    v.innerHTML = top("WhatsApp", "The group guests join after paying, and the chat button on every page of the website.") + `
+      <form id="waf" class="a-grid a-two" style="align-items:start">
+        <div class="a-card"><h2>Guest group</h2>
+          <p class="muted small" style="margin-top:-6px">Guests receive this invite once their payment is approved: on the confirmation screen, in their confirmation email and in their account. It is never shown to anyone who hasn't paid.</p>
+          ${fld("whatsapp_group_link", "Group invite link", st.whatsapp_group_link, `placeholder="https://chat.whatsapp.com/…" ${admin ? "" : "disabled"}`)}
+          <p class="small muted">In WhatsApp, open the group → <em>Invite via link</em> → <em>Copy link</em>. If the link gets shared around, choose <em>Reset link</em> there and paste the new one here: everyone with a paid booking sees the new link straight away. Events can have their own group, set on the event.</p>
+          ${st.whatsapp_group_link ? `<p class="small"><a class="link" style="font-size:11px" href="${esc(st.whatsapp_group_link)}" target="_blank" rel="noopener">Test the link ↗</a></p>` : `<div class="notice">No group link yet, so paying guests aren't given one.</div>`}
+        </div>
+        <div class="a-card"><h2>Chat support</h2>
+          <p class="muted small" style="margin-top:-6px">Shows a "Chat with us" WhatsApp button on every page of the website. Leave the number empty to hide it.</p>
+          ${fld("whatsapp_support_number", "WhatsApp number, with country code", num ? "+" + num : "", `placeholder="+44 7700 900123" inputmode="tel" ${admin ? "" : "disabled"}`)}
+          ${area("whatsapp_support_message", "Opening message", st.whatsapp_support_message, "(typed for the guest, they can edit it)")}
+          ${num ? `<p class="small"><a class="link" style="font-size:11px" href="https://wa.me/${esc(num)}" target="_blank" rel="noopener">Test the chat ↗</a></p>` : ""}
+        </div>
+        ${admin ? `<div><button class="btn" type="submit">Save WhatsApp settings</button></div>` : `<p class="muted small">Only admins can change these settings.</p>`}
+      </form>`;
+    if (!admin) { $$("#waf textarea", v).forEach((t) => { t.disabled = true; }); return; }
+    $("#waf", v).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(["whatsapp_group_link", "whatsapp_support_number", "whatsapp_support_message"].map((k) => [k, $(`[name=${k}]`, v).value]));
+      try { await api("/api/admin/settings", { method: "PUT", body }); toast("WhatsApp settings saved."); viewWhatsApp(v).then(bindMenu); } catch (err) { fail(err); }
+    });
+  }
+
+  /* ---------- Events ---------- */
+  async function viewEvents(v) {
+    const [{ events, categories }, imgs] = await Promise.all([api("/api/admin/events"), api("/api/admin/images")]);
+    images = imgs;
+    const today = isoDay(new Date());
+    const state = (e) => !e.active ? "Hidden" : (e.endsOn || e.startsOn) < today ? "Ended" : !e.salesOpen ? "Sales closed" : e.soldOut ? "Sold out" : "On sale";
+    const sold = (e) => e.tickets.reduce((n, t) => n + t.sold, 0), cap = (e) => e.tickets.filter((t) => t.active).reduce((n, t) => n + t.capacity, 0);
+    v.innerHTML = top("Events", "Raves, carnivals and hangouts. Guests buy tickets on the website's Events page.", `<button class="btn btn-sm" id="add">Add event</button>`) + `
+      <div class="a-table-wrap"><table class="a-table">
+        <thead><tr><th>Event</th><th>Date</th><th>Tickets sold</th><th class="num">From</th><th>Status</th></tr></thead>
+        <tbody>${events.length ? events.map((e) => `<tr data-id="${esc(e.id)}" tabindex="0">
+          <td><div style="display:flex;gap:12px;align-items:center"><img src="/${esc(e.image)}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:2px"><div>${esc(e.title)}<div class="muted">${esc(e.category)} · ${esc(e.venue)}, ${esc(e.city)}</div></div></div></td>
+          <td>${fmtDate(e.startsOn)}${e.startTime ? `<div class="muted">${esc(e.startTime)}${e.endTime ? `–${esc(e.endTime)}` : ""}</div>` : ""}</td>
+          <td>${sold(e)} of ${cap(e)}<div class="muted">${e.tickets.filter((t) => t.active).map((t) => `${esc(t.name)} ${t.sold}/${t.capacity}`).join(" · ")}</div></td>
+          <td class="num">${e.fromPrice ? money(e.fromPrice) : "—"}</td><td>${pill(state(e))}</td></tr>`).join("")
+          : `<tr class="empty-row"><td colspan="5">No events yet. Add your first rave, carnival or hangout.</td></tr>`}</tbody>
+      </table></div>`;
+    $$("tr[data-id]", v).forEach((tr) => {
+      const go = () => editEvent(events.find((e) => e.id === tr.dataset.id), categories, v);
+      tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
+    $("#add", v).addEventListener("click", () => editEvent(null, categories, v));
+  }
+
+  function editEvent(e, categories, v) {
+    const isNew = !e;
+    e = e || { category: categories[0], active: true, salesOpen: true, image: images[0], tickets: [{ name: "General Admission", price: "", capacity: "" }] };
+    const tierRow = (t, i) => `<div class="tier" data-tier="${t.id || ""}" style="border:1px solid var(--line);padding:12px;margin-bottom:10px">
+      <div class="form-row" style="grid-template-columns:2fr 1fr 1fr">
+        ${fld(`t-name-${i}`, "Ticket name", t.name, 'placeholder="e.g. VIP" data-k="name"')}
+        ${fld(`t-price-${i}`, "Price (USD)", t.price, 'type="number" min="1" step="1" data-k="price"')}
+        ${fld(`t-cap-${i}`, "Tickets available", t.capacity, 'type="number" min="0" step="1" data-k="capacity"')}</div>
+      ${fld(`t-desc-${i}`, "What's included (optional)", t.description, 'placeholder="e.g. Fast-track entry and a welcome drink" data-k="description"')}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <label class="check small"><input type="checkbox" data-k="active" ${t.active !== false ? "checked" : ""}> On sale</label>
+        ${t.sold ? `<span class="small muted">${t.sold} sold</span>` : `<button type="button" class="link-btn" data-remove-tier>Remove</button>`}</div></div>`;
+    const d = drawer(isNew ? "Add event" : `Edit event · ${esc(e.title)}`, `<form id="evf">
+      ${fld("title", "Event title", e.title, 'required maxlength="120" placeholder="e.g. Sunset Rave on the Water"')}
+      <div class="form-row">
+        <div class="field"><label for="f-category">Category</label><select id="f-category" name="category">${categories.map((c) => `<option ${c === e.category ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+        ${fld("city", "City", e.city, 'required maxlength="80"')}</div>
+      ${fld("venue", "Venue", e.venue, 'required maxlength="120"')}
+      <div class="form-row">
+        ${fld("starts_on", "Date", e.startsOn, `type="date" required ${isNew ? `min="${isoDay(new Date())}"` : ""}`)}
+        ${fld("ends_on", "Ends (multi-day events)", e.endsOn, 'type="date"')}</div>
+      <div class="form-row">
+        ${fld("start_time", "Doors open", e.startTime, 'type="time"')}
+        ${fld("end_time", "Ends at", e.endTime, 'type="time"')}</div>
+      ${fld("summary", "One-line summary", e.summary, 'maxlength="300" placeholder="Shown on the event card"')}
+      ${area("description", "Full description", e.description, "(line-up, dress code, what to expect)")}
+      ${imagePicker(e.image)}
+      <h3 style="margin-top:22px">Tickets</h3>
+      <div id="tiers">${e.tickets.map(tierRow).join("")}</div>
+      <button type="button" class="btn btn-ghost btn-sm" id="add-tier" style="margin-bottom:18px">Add ticket type</button>
+      ${fld("whatsapp_link", "Event WhatsApp group (optional)", e.whatsappLink, 'placeholder="https://chat.whatsapp.com/…"')}
+      <p class="small muted" style="margin-top:-8px">Ticket buyers get this group after paying. Leave it empty to give them the main group.</p>
+      <label class="check"><input type="checkbox" name="sales_open" ${e.salesOpen ? "checked" : ""}> Ticket sales open</label>
+      <label class="check"><input type="checkbox" name="active" ${e.active ? "checked" : ""}> Show on the website</label>
+      <div class="actions" style="margin-top:18px"><button class="btn" type="submit">${isNew ? "Publish event" : "Save event"}</button><button class="btn btn-ghost" type="button" data-close>Cancel</button></div></form>`);
+    bindPicker(d);
+    let n = e.tickets.length;
+    $("#add-tier", d).addEventListener("click", () => { $("#tiers", d).insertAdjacentHTML("beforeend", tierRow({ name: "", price: "", capacity: "" }, n++)); });
+    $("#tiers", d).addEventListener("click", (ev) => { const b = ev.target.closest("[data-remove-tier]"); if (b) b.closest(".tier").remove(); });
+    $("#evf", d).addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const val = (k) => $(`[name=${k}]`, d).value;
+      const body = { title: val("title"), category: val("category"), city: val("city"), venue: val("venue"), starts_on: val("starts_on"), ends_on: val("ends_on"),
+        start_time: val("start_time"), end_time: val("end_time"), summary: val("summary"), description: val("description"), image: val("image"),
+        whatsapp_link: val("whatsapp_link"), sales_open: $("[name=sales_open]", d).checked, active: $("[name=active]", d).checked,
+        tickets: $$(".tier", d).map((row) => ({ id: row.dataset.tier || null, name: $("[data-k=name]", row).value, price: $("[data-k=price]", row).value,
+          capacity: $("[data-k=capacity]", row).value, description: $("[data-k=description]", row).value, active: $("[data-k=active]", row).checked })) };
+      try {
+        await api(isNew ? "/api/admin/events" : `/api/admin/events/${encodeURIComponent(e.id)}`, { method: isNew ? "POST" : "PUT", body });
+        closeDrawer(); toast(isNew ? "Event published." : "Event saved."); viewEvents(v).then(bindMenu);
+      } catch (err) { fail(err); }
+    });
+  }
+
+  /* ---------- Newsletter subscribers ---------- */
+  async function viewSubscribers(v) {
+    const rows = await api("/api/admin/subscribers");
+    v.innerHTML = top("Subscribers", `${rows.length} ${rows.length === 1 ? "person has" : "people have"} opted in to The Empire Letter, from the website footer or their account.`,
+      rows.length ? `<a class="btn btn-sm" href="/api/admin/subscribers.csv">Export CSV</a>` : "") + `
+      <div class="a-table-wrap"><table class="a-table">
+        <thead><tr><th>Email</th><th>Name</th><th>Source</th><th>Subscribed</th><th></th></tr></thead>
+        <tbody>${rows.length ? rows.map((r) => `<tr style="cursor:default"><td>${esc(r.email)}</td><td>${esc(r.name || "—")}</td><td>${r.account ? "Guest account" : "Website footer"}</td>
+          <td class="muted">${fmtDate(r.since)}</td><td class="num"><button class="btn btn-ghost btn-sm" data-unsub="${esc(r.email)}">Unsubscribe</button></td></tr>`).join("")
+          : `<tr class="empty-row"><td colspan="5">No subscribers yet. Sign-ups from the website footer and guest accounts appear here.</td></tr>`}</tbody>
+      </table></div>
+      <p class="small muted" style="margin-top:12px">Import the CSV into your mailing tool to send the letter. Unsubscribe anyone who asks, here, so they aren't added back on your next export.</p>`;
+    $$("[data-unsub]", v).forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm(`Unsubscribe ${b.dataset.unsub}?`)) return;
+      try { await api("/api/admin/subscribers/remove", { method: "POST", body: { email: b.dataset.unsub } }); toast("Unsubscribed."); viewSubscribers(v).then(bindMenu); } catch (err) { fail(err); }
+    }));
+  }
 
   async function viewBanks(v) {
     const rows = await api("/api/admin/banks");

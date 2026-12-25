@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "db:reset": "node server/reset.js"
+    "db:reset": "node server/reset.js",
+    "db:copy-to-neon": "node server/copy-to-neon.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

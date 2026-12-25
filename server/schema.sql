@@ -215,3 +215,67 @@ CREATE TABLE IF NOT EXISTS promotions (
 );
 CREATE INDEX IF NOT EXISTS promotions_running ON promotions (tour_id, starts_on, ends_on) WHERE active;
 ALTER TABLE promotions ADD COLUMN IF NOT EXISTS departure_on DATE;  -- the one departure the offer is for
+
+-- When the money actually arrived (bank transfers are entered by staff) and who recorded it.
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS received_on DATE;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS recorded_by INTEGER REFERENCES staff(id);
+UPDATE payments SET received_on = (created_at AT TIME ZONE 'UTC')::date WHERE received_on IS NULL;
+CREATE INDEX IF NOT EXISTS payments_received_idx ON payments(received_on);
+
+-- Reminders sent by the housekeeping job (each at most once per booking).
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminder_balance_at TIMESTAMPTZ;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminder_wire_at TIMESTAMPTZ;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS stripe_checkout_session TEXT;
+
+-- Site settings the admin controls (WhatsApp group link, support number…).
+CREATE TABLE IF NOT EXISTS settings (
+  key             TEXT PRIMARY KEY,
+  value           TEXT NOT NULL DEFAULT '',
+  updated_by      INTEGER REFERENCES staff(id),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Events (raves, carnivals, hangouts) with ticket tiers. Tickets sold are counted from bookings.
+CREATE TABLE IF NOT EXISTS events (
+  id              TEXT PRIMARY KEY,
+  title           TEXT NOT NULL,
+  category        TEXT NOT NULL DEFAULT 'Rave',
+  venue           TEXT NOT NULL DEFAULT '',
+  city            TEXT NOT NULL DEFAULT '',
+  starts_on       DATE NOT NULL,
+  ends_on         DATE,
+  start_time      TEXT NOT NULL DEFAULT '',
+  end_time        TEXT NOT NULL DEFAULT '',
+  image           TEXT NOT NULL DEFAULT '',
+  summary         TEXT NOT NULL DEFAULT '',
+  description     TEXT NOT NULL DEFAULT '',
+  whatsapp_link   TEXT NOT NULL DEFAULT '',
+  sales_open      BOOLEAN NOT NULL DEFAULT true,
+  active          BOOLEAN NOT NULL DEFAULT true,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (ends_on IS NULL OR ends_on >= starts_on)
+);
+CREATE TABLE IF NOT EXISTS event_tickets (
+  id              SERIAL PRIMARY KEY,
+  event_id        TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name            TEXT NOT NULL,
+  description     TEXT NOT NULL DEFAULT '',
+  price           INTEGER NOT NULL CHECK (price >= 1),
+  capacity        INTEGER NOT NULL CHECK (capacity >= 0),
+  active          BOOLEAN NOT NULL DEFAULT true,
+  sort            INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS event_tickets_event_idx ON event_tickets(event_id);
+CREATE INDEX IF NOT EXISTS bookings_event_ticket_idx ON bookings ((spec->>'ticketId')) WHERE kind = 'Event';
+
+-- Uploaded images live in the database so the web server keeps no files of its own
+-- (hosts such as Render, Railway or Fly wipe the disk on every deploy).
+CREATE TABLE IF NOT EXISTS uploads (
+  name            TEXT PRIMARY KEY,
+  mime            TEXT NOT NULL,
+  data            BYTEA NOT NULL,
+  size            INTEGER NOT NULL,
+  uploaded_by     INTEGER REFERENCES staff(id),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);

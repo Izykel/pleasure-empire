@@ -1,4 +1,4 @@
-/* Pleasure Empire — page controllers (journeys, jets, flights, hotels) */
+/* Pleasure Empire — page controllers (journeys, jets, flights, hotels, events) */
 document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   const { $, $$, money, esc, fmtDate, isoDate, addDays, nightsBetween, openModal, closeModal, startCheckout, initSteppers, stepperHTML, distanceNm, airport, fmtDuration, seeded, toast, initReveal } = PE;
@@ -131,7 +131,7 @@ document.addEventListener("DOMContentLoaded", function () {
       </article>`).join("");
     $("#fleet").addEventListener("click", (e) => {
       const b = e.target.closest("[data-cat]"); if (!b) return;
-      setCat(b.dataset.cat); $("#quote").scrollIntoView({ behavior: "smooth", block: "start" });
+      setCat(b.dataset.cat); $("#quote").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     });
 
     const catSeg = $("#jf-cat");
@@ -223,7 +223,7 @@ document.addEventListener("DOMContentLoaded", function () {
         startCheckout({ kind: "Flight", from: a.code, to: b.code, date, cabin, pax, offer: fl.id });
       };
     }
-    $("#flight-form").addEventListener("submit", (e) => { e.preventDefault(); search(); results.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    $("#flight-form").addEventListener("submit", (e) => { e.preventDefault(); search(); results.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
     search();
   }
 
@@ -300,5 +300,95 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     render();
     if (params.get("open")) openHotel(params.get("open"));
+  }
+
+  /* =================== EVENTS =================== */
+  const evDate = (e) => {
+    const d = new Date(e.startsOn + "T12:00:00Z");
+    return { day: d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" }), mon: d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
+      full: fmtDate(e.startsOn) + (e.endsOn && e.endsOn !== e.startsOn ? ` – ${fmtDate(e.endsOn)}` : "") + (e.startTime ? ` · ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : "") };
+  };
+  const evStatus = (e) => !e.onSale ? "Sales closed" : e.soldOut ? "Sold out" : e.remaining <= 20 ? `Only ${e.remaining} left` : "";
+  const eventCard = (e) => {
+    const d = evDate(e), st = evStatus(e);
+    return `<article class="card reveal event-card">
+      <a class="card-media" href="events.html?open=${encodeURIComponent(e.id)}" data-open-event="${esc(e.id)}" aria-label="View ${esc(e.title)}">
+        <img src="${esc(e.image)}" alt="" loading="lazy"><span class="tag">${esc(e.category)}</span>
+        <span class="ev-date" aria-hidden="true"><b>${d.day}</b>${d.mon}</span></a>
+      <div class="card-body">
+        <div class="card-meta"><span>${esc(e.venue)}, ${esc(e.city)}</span>${st ? `<span class="ev-st">${esc(st)}</span>` : ""}</div>
+        <h3>${esc(e.title)}</h3>
+        <p class="muted">${esc(e.summary || d.full)}</p>
+        <div class="card-foot">
+          <div class="price"><small>${esc(d.full)}</small><span class="amt">${e.fromPrice ? `${e.tickets.length > 1 ? "From " : ""}${money(e.fromPrice)}` : ""}</span></div>
+          <button class="btn ${e.onSale && !e.soldOut ? "btn-gold" : "btn-ghost"} btn-sm" data-open-event="${esc(e.id)}">${e.onSale && !e.soldOut ? "Get tickets" : "Details"}</button>
+        </div>
+      </div></article>`;
+  };
+  function openEvent(id) {
+    const e = (D.events || []).find((x) => x.id === id); if (!e) return toast("That event is no longer listed.");
+    const d = evDate(e), buyable = e.tickets.filter((t) => t.remaining > 0);
+    const m = openModal(`
+      <div class="m-media"><img src="${esc(e.image)}" alt=""></div>
+      <div class="m-body">
+        <p class="eyebrow">${esc(e.category)} · ${esc(e.city)}</p>
+        <h3 style="font-size:36px">${esc(e.title)}</h3>
+        <p class="muted" style="margin:0 0 6px">${esc(d.full)}</p>
+        <p class="muted">${esc(e.venue)}, ${esc(e.city)}</p>
+        ${e.description ? `<div class="ev-desc">${esc(e.description).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("")}</div>` : ""}
+        ${e.onSale && buyable.length ? `<form id="ev-form" novalidate>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 20px"><legend class="label" style="margin-bottom:8px">Ticket</legend>
+            ${e.tickets.map((t) => `<label class="check" style="justify-content:space-between;border:1px solid var(--line);padding:12px 14px;margin-bottom:8px;background:#fff;${t.remaining ? "" : "opacity:.5"}">
+              <span style="display:flex;gap:12px"><input type="radio" name="tier" value="${t.id}" ${t.remaining ? "" : "disabled"} ${t.id === buyable[0].id ? "checked" : ""}>
+              <span>${esc(t.name)}${t.description ? `<br><span class="small muted">${esc(t.description)}</span>` : ""}${t.remaining ? (t.remaining <= 20 ? `<br><span class="small" style="color:var(--gold-600)">Only ${t.remaining} left</span>` : "") : `<br><span class="small muted">Sold out</span>`}</span></span>
+              <span class="price" style="font-size:20px"><span class="amt">${money(t.price)}</span></span></label>`).join("")}
+          </fieldset>
+          <div class="field"><span class="label">Tickets</span>${stepperHTML("qty", 1, 1, 10, "tickets")}</div>
+          <div class="estimate"><div><span class="label">Total</span><p class="small muted" style="margin:4px 0 0" id="ev-break"></p></div><div class="price"><span class="amt" id="ev-total"></span></div></div>
+          <button class="btn btn-gold btn-block" type="submit">Buy Tickets <span class="arrow">→</span></button>
+          <p class="small muted center" style="margin:12px 0 0">Once you've paid you'll get your tickets by email and the link to the guest WhatsApp group.</p>
+        </form>` : `<div class="notice">${e.onSale ? "This event is sold out." : "Ticket sales for this event are closed."} <a class="link" style="font-size:11px" href="contact.html">Ask about the guest list</a></div>`}
+      </div>`, { label: e.title });
+    const f = $("#ev-form", m); if (!f) return;
+    initSteppers(m);
+    const calc = () => {
+      const t = e.tickets.find((x) => x.id === +$("input[name=tier]:checked", m).value);
+      const out = $(".stepper output", m), stepper = $(".stepper", m);
+      stepper.dataset.max = Math.min(10, t.remaining);
+      if (+out.value > t.remaining) { out.value = t.remaining; out.textContent = t.remaining; }
+      const q = +out.value;
+      $("#ev-total", m).textContent = money(t.price * q);
+      $("#ev-break", m).textContent = `${q} × ${t.name} at ${money(t.price)}`;
+      return { t, q };
+    };
+    calc(); m.addEventListener("change", calc);
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); const c = calc(); startCheckout({ kind: "Event", eventId: e.id, ticketId: c.t.id, qty: c.q }); });
+  }
+
+  if (page === "events") {
+    const grid = $("#ev-grid"), evs = D.events || [];
+    let cat = params.get("type") || "";
+    const cats = ["", ...new Set(evs.map((e) => e.category))];
+    const chipEl = $("#ev-cats");
+    chipEl.innerHTML = evs.length ? cats.map((c) => `<button type="button" class="chip" data-v="${esc(c)}" aria-pressed="${c === cat}">${c ? esc(c) + "s" : "All events"}</button>`).join("") : "";
+    chipEl.addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (!b) return; cat = b.dataset.v; $$(".chip", chipEl).forEach((c) => c.setAttribute("aria-pressed", c === b)); render(); });
+    function render() {
+      const list = evs.filter((e) => !cat || e.category === cat);
+      $("#ev-count").textContent = evs.length ? list.length + (list.length === 1 ? " event" : " events") : "";
+      grid.innerHTML = list.length ? list.map(eventCard).join("") : `<div class="empty" style="grid-column:1/-1"><h3>New events are on the way</h3><p>We're putting the next raves, carnivals and hangouts together. Subscribe to The Empire Letter below and you'll hear first.</p></div>`;
+      initReveal();
+    }
+    grid.addEventListener("click", (e) => { const o = e.target.closest("[data-open-event]"); if (o) { e.preventDefault(); openEvent(o.dataset.openEvent); } });
+    render();
+    if (params.get("open")) openEvent(params.get("open"));
+  }
+
+  /* Homepage: the next few events on sale, when there are any. */
+  const homeEv = $("#home-events");
+  if (homeEv && (D.events || []).length) {
+    $("#home-events-grid").innerHTML = D.events.filter((e) => e.onSale).slice(0, 3).map(eventCard).join("");
+    homeEv.hidden = !$("#home-events-grid").children.length;
+    homeEv.addEventListener("click", (e) => { const o = e.target.closest("[data-open-event]"); if (o) { e.preventDefault(); openEvent(o.dataset.openEvent); } });
+    initReveal();
   }
 });

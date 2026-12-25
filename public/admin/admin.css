@@ -115,3 +115,13 @@ table.a-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .a-login { grid-template-columns: 1fr; } .a-login .art { display: none; }
   .kv { grid-template-columns: 1fr; gap: 2px; } .kv dd { margin-bottom: 8px; }
 }
+
+/* Payments ledger: date range sits inline with the other filters */
+.filters input[type="date"] { width: auto; flex: 0 0 auto; }
+.filters label.small { margin: 0 -4px 0 4px; }
+.filters label.small:first-child { margin-left: 0; }
+.link-btn { background: none; border: 0; padding: 4px 0 0; color: var(--ink-soft, #4a6359); font: inherit; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { color: var(--ink, #0f2a21); }
+.link-btn:disabled { opacity: .5; cursor: default; }
+.attention { border-left: 3px solid var(--gold-500); }
+.attention .label { display: block; margin: 0 0 6px; }

@@ -12,15 +12,43 @@ let driver;
 async function connect() {
   if (config.databaseUrl) {
     const pg = (await import("pg")).default;
+    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(config.databaseUrl);
     const pool = new pg.Pool({
       connectionString: config.databaseUrl,
-      ssl: /localhost|127\.0\.0\.1/.test(config.databaseUrl) ? false : { rejectUnauthorized: true },
-      max: 10
+      ssl: local ? false : { rejectUnauthorized: true },
+      max: Number(process.env.DB_POOL_MAX) || 10,
+      idleTimeoutMillis: 30_000,
+      // Neon suspends idle databases; waking one takes a few seconds.
+      connectionTimeoutMillis: 15_000
     });
+    // Neon closes idle connections; without a listener that error would crash the process.
+    pool.on("error", (err) => console.error("[db] idle connection closed:", err.message));
+    // Wait for the database to wake before going further.
+    for (let attempt = 1; ; attempt++) {
+      try { await pool.query("SELECT 1"); break; }
+      catch (err) {
+        if (attempt >= 5) throw new Error(`Could not reach the database: ${err.message}`);
+        console.warn(`[db] database not reachable yet (${err.message}), retrying…`);
+        await new Promise((r) => setTimeout(r, attempt * 2000));
+      }
+    }
+    const host = (() => { try { return new URL(config.databaseUrl).hostname; } catch { return "postgres"; } })();
     driver = {
-      name: "postgres",
+      name: /neon\.tech$/.test(host) ? `Neon Postgres (${host.split(".")[0]})` : "postgres",
       query: (text, params) => pool.query(text, params),
       exec: (text) => pool.query(text),
+      // Schema changes run in one transaction under a lock, so several server
+      // instances starting together (or a pooled Neon connection) can't collide.
+      async migrate(sql) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query("SELECT pg_advisory_xact_lock(726200101)");
+          await client.query(sql);
+          await client.query("COMMIT");
+        } catch (err) { await client.query("ROLLBACK").catch(() => {}); throw err; }
+        finally { client.release(); }
+      },
       close: () => pool.end()
     };
   } else {
@@ -33,6 +61,7 @@ async function connect() {
       name: "pglite (local)",
       query: (text, params) => lite.query(text, params),
       exec: (text) => lite.exec(text),
+      migrate: (sql) => lite.exec(sql),
       close: () => lite.close()
     };
   }
@@ -45,6 +74,8 @@ export const db = {
   async one(text, params = []) { const r = await driver.query(text, params); return r.rows[0] || null; },
   async many(text, params = []) { const r = await driver.query(text, params); return r.rows; },
   get driverName() { return driver ? driver.name : "not connected"; },
+  /** Quick liveness check for /healthz. */
+  async ping() { const t = Date.now(); await driver.query("SELECT 1"); return Date.now() - t; },
   close: () => driver && driver.close()
 };
 
@@ -90,7 +121,7 @@ async function seedAdmin() {
 
 export async function initDb() {
   await connect();
-  await driver.exec(fs.readFileSync(path.join(ROOT, "server", "schema.sql"), "utf8"));
+  await driver.migrate(fs.readFileSync(path.join(ROOT, "server", "schema.sql"), "utf8"));
   await seedCatalogue();
   await seedAdmin();
   console.log("[db] Ready (%s)", driver.name);

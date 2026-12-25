@@ -3,7 +3,9 @@ import express from "express";
 import { db } from "../db.js";
 import { config, stripeEnabled } from "../config.js";
 import { getCatalogue, searchFlights, quote } from "../pricing.js";
-import { createBooking, mockPay, syncStripePayment, cancelBooking, stripe } from "../bookings.js";
+import { createBooking, mockPay, syncStripePayment, cancelBooking, stripe, startBalancePayment, confirmBalanceCheckout, balanceBlock } from "../bookings.js";
+import { loadReceipt, receiptId, receiptPage, receiptsFor } from "../receipts.js";
+import { groupLinkFor } from "../settings.js";
 import { createMagicToken, consumeMagicToken, createSession, destroySession, requireUser, rateLimit } from "../auth.js";
 import { magicLinkEmail, sendEmail } from "../email.js";
 import { receivingAccount } from "../banks.js";
@@ -34,9 +36,13 @@ const publicBooking = (b) => ({
   ref: b.ref, kind: b.kind, title: b.title, subtitle: b.subtitle, image: b.image, start: b.start_date, end: b.end_date,
   status: b.status, total: b.total, dueNow: b.due_now, paid: b.amount_paid, plan: b.plan, paymentMethod: b.payment_method,
   cardBrand: b.card_brand, cardLast4: b.card_last4, traveller: { first: b.traveller.first, email: b.traveller.email },
-  // Transfer instructions only while the guest still owes the transfer.
-  bank: b.payment_method === "wire" && b.status === "Awaiting payment" ? b.bank : null
+  // Transfer instructions only while the guest still owes money on a bank-transfer booking.
+  bank: b.payment_method === "wire" && b.status !== "Cancelled" && b.amount_paid < b.total ? b.bank : null,
+  transferAmount: b.status === "Awaiting payment" ? b.due_now : b.total - b.amount_paid
 });
+
+// The WhatsApp group invite is only included once the booking's payment has been approved.
+const withGroup = async (view, b) => ({ ...view, whatsappGroup: await groupLinkFor(b) });
 
 router.post("/bookings", rateLimit({ windowMs: 10 * 60e3, max: 30 }), wrap(async (req, res) => {
   res.status(201).json(await createBooking(req.body || {}));
@@ -50,18 +56,19 @@ async function recentBooking(ref) {
 router.post("/bookings/:ref/mock-pay", rateLimit({ windowMs: 10 * 60e3, max: 20 }), wrap(async (req, res) => {
   if (!(await recentBooking(req.params.ref))) return res.status(404).json({ error: "Booking not found." });
   const b = await mockPay(req.params.ref, req.body || {});
-  res.json(publicBooking(b));
+  res.json(await withGroup(publicBooking(b), b));
 }));
 
 router.post("/bookings/:ref/sync", wrap(async (req, res) => {
   if (!(await recentBooking(req.params.ref))) return res.status(404).json({ error: "Booking not found." });
-  res.json(publicBooking(await syncStripePayment(req.params.ref)));
+  const b = await syncStripePayment(req.params.ref);
+  res.json(await withGroup(publicBooking(b), b));
 }));
 
 router.get("/bookings/:ref/confirmation", wrap(async (req, res) => {
   const b = await recentBooking(req.params.ref);
   if (!b) return res.status(404).json({ error: "Booking not found." });
-  res.json(publicBooking(b));
+  res.json(await withGroup(publicBooking(b), b));
 }));
 
 /* ---------- Enquiries & newsletter ---------- */
@@ -119,6 +126,7 @@ const userView = (u) => ({ first: u.first_name, last: u.last_name, email: u.emai
 function cancelPolicy(b) {
   if (["Cancelled", "Completed"].includes(b.status)) return { allowed: false };
   const days = Math.round((new Date(b.start_date) - new Date()) / 86400000);
+  if (b.kind === "Event") return { allowed: false, reason: "Event tickets can't be cancelled online. If your plans change, message us and we'll help." };
   const windowDays = { Journey: 60, Hotel: 7, "Private Jet": 3 }[b.kind];
   if (!windowDays) return { allowed: false, reason: "Airline fare rules apply. Please contact your travel designer." };
   if (days < windowDays) return { allowed: false, reason: `Free cancellation closed ${windowDays} days before departure. Please contact your travel designer.` };
@@ -127,14 +135,39 @@ function cancelPolicy(b) {
 
 const accountBooking = (b) => ({
   ...publicBooking(b), details: b.details, lines: b.lines, refunded: b.amount_refunded, balanceDueDate: b.balance_due_date,
-  createdAt: b.created_at, cancel: cancelPolicy(b)
+  createdAt: b.created_at, cancel: cancelPolicy(b), canPayBalance: !balanceBlock(b) && b.plan === "deposit"
 });
 
 router.get("/me", (req, res) => res.json({ user: req.user ? userView(req.user) : null }));
 
 router.get("/me/bookings", requireUser, wrap(async (req, res) => {
   const rows = await db.many("SELECT * FROM bookings WHERE user_id = $1 AND status <> 'Pending payment' ORDER BY start_date DESC", [req.user.id]);
-  res.json(rows.map(accountBooking));
+  const receipts = await receiptsFor(rows.map((b) => b.id));
+  const groups = await Promise.all(rows.map(groupLinkFor));
+  res.json(rows.map((b, i) => ({ ...accountBooking(b), whatsappGroup: groups[i], receipts: receipts.filter((r) => r.bookingId === b.id).map(({ bookingId, ...r }) => r) })));
+}));
+
+router.post("/me/bookings/:ref/pay-balance", requireUser, rateLimit({ windowMs: 10 * 60e3, max: 10 }), wrap(async (req, res) => {
+  const b = await db.one("SELECT * FROM bookings WHERE ref = $1 AND user_id = $2", [str(req.params.ref, 20), req.user.id]);
+  if (!b) return res.status(404).json({ error: "Booking not found." });
+  const r = await startBalancePayment(b);
+  res.json(r.url ? { url: r.url } : { booking: accountBooking(r.booking) });
+}));
+
+// Return from Stripe Checkout: record the payment now rather than waiting for the webhook.
+router.post("/me/balance-return", requireUser, wrap(async (req, res) => {
+  const b = await confirmBalanceCheckout(str(req.body && req.body.session, 200));
+  if (!b || b.user_id !== req.user.id) return res.status(404).json({ error: "Payment not found." });
+  res.json({ paid: b.amount_paid >= b.total, ref: b.ref });
+}));
+
+// A printable receipt. Guests can only open receipts for their own bookings.
+router.get("/me/receipts/:no", wrap(async (req, res) => {
+  if (!req.user) return res.redirect(302, "/account.html");
+  const id = receiptId(req.params.no);
+  const r = id && await loadReceipt(id);
+  if (!r || r.b.user_id !== req.user.id) return res.status(404).type("text/plain").send("Receipt not found.");
+  res.type("html").send(receiptPage(r));
 }));
 
 router.post("/me/bookings/:ref/cancel", requireUser, wrap(async (req, res) => {
@@ -162,6 +195,9 @@ export const webhookHandler = wrap(async (req, res) => {
   let event;
   try { event = s.webhooks.constructEvent(req.body, req.headers["stripe-signature"], config.stripe.webhookSecret); }
   catch (e) { return res.status(400).send(`Webhook signature error: ${e.message}`); }
+  if (event.type === "checkout.session.completed" && event.data.object.metadata && event.data.object.metadata.booking_ref) {
+    await confirmBalanceCheckout(event.data.object.id).catch((e) => console.error("[webhook]", e.message));
+  }
   if (event.type === "payment_intent.succeeded") {
     const ref = event.data.object.metadata && event.data.object.metadata.booking_ref;
     if (ref && !event.data.object.metadata.balance) await syncStripePayment(ref).catch((e) => console.error("[webhook]", e.message));

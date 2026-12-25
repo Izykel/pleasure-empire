@@ -46,3 +46,21 @@ export const config = {
 };
 
 export const stripeEnabled = Boolean(config.stripe.secretKey && config.stripe.publishableKey);
+
+/* Production must not run on the embedded local database (its files vanish on most hosts)
+   or without a public address (used in emails, payment returns and sign-in links). */
+if (isProd) {
+  if (!config.databaseUrl) throw new Error("DATABASE_URL is required in production (your Neon connection string).");
+  if (!process.env.BASE_URL) throw new Error("BASE_URL is required in production, e.g. https://pleasureempire.travel");
+}
+
+/** Things that still work but need attention before taking real bookings. */
+export function setupWarnings() {
+  const w = [];
+  if (!config.databaseUrl) w.push("Using the local database in .data/. Set DATABASE_URL to use Neon.");
+  if (!config.email.resendKey) w.push("No RESEND_API_KEY: emails (sign-in links, confirmations, receipts) are only printed to this console.");
+  if (!stripeEnabled) w.push("No Stripe keys: card payments run in demo mode" + (isProd ? " and are refused." : "."));
+  else if (!config.stripe.webhookSecret) w.push("STRIPE_WEBHOOK_SECRET is missing: payments that finish after the guest closes the page won't be recorded.");
+  if (isProd && /^sk_test_/.test(config.stripe.secretKey)) w.push("Stripe is in test mode on a production server.");
+  return w;
+}

@@ -1,12 +1,15 @@
 /* Pleasure Empire: web server, booking API and admin. */
 import express from "express";
 import path from "node:path";
-import { config, stripeEnabled, ROOT } from "./config.js";
+import { config, stripeEnabled, ROOT, setupWarnings } from "./config.js";
 import { initDb, db } from "./db.js";
 import { loadUser, loadStaff } from "./auth.js";
 import { getCatalogue } from "./pricing.js";
 import { router as publicRouter, webhookHandler } from "./routes/public.js";
 import { router as adminRouter } from "./routes/admin.js";
+import { startJobs } from "./jobs.js";
+import { seo } from "./seo.js";
+import { serveUpload, importDiskUploads } from "./uploads.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -59,7 +62,17 @@ app.get("/assets/js/data.js", async (_req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* Liveness for the host's health checks: answers 200 only when the database responds. */
+app.get("/healthz", async (_req, res) => {
+  try { const ms = await db.ping(); res.setHeader("Cache-Control", "no-store"); res.json({ ok: true, db: db.driverName, ms }); }
+  catch (e) { res.status(503).json({ ok: false, error: "database unreachable" }); }
+});
+
+/* Uploaded images are served from the database (see server/uploads.js). */
+app.get("/assets/img/uploads/:name", serveUpload);
+
 app.use("/admin", (_req, res, next) => { res.setHeader("X-Robots-Tag", "noindex, nofollow"); next(); });
+seo(app);
 app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"], maxAge: config.isProd ? "7d" : 0 }));
 app.use((_req, res) => res.status(404).sendFile(path.join(ROOT, "public", "404.html")));
 
@@ -73,14 +86,18 @@ app.use((err, req, res, _next) => {
 });
 
 await initDb();
+await importDiskUploads();
 const server = app.listen(config.port, () => {
   console.log(`\nPleasure Empire running at ${config.baseUrl}`);
   console.log(`  Admin:     ${config.baseUrl}/admin/`);
   console.log(`  Database:  ${db.driverName}`);
   console.log(`  Payments:  ${stripeEnabled ? "Stripe" : config.allowMockPayments ? "demo mode (no real charges)" : "disabled"}`);
   console.log(`  Email:     ${config.email.resendKey ? "Resend" : "console only"}\n`);
+  for (const w of setupWarnings()) console.warn(`  ! ${w}`);
 });
 
-const shutdown = async () => { server.close(); await db.close(); process.exit(0); };
+const jobs = process.env.DISABLE_JOBS === "true" ? null : startJobs();
+
+const shutdown = async () => { clearInterval(jobs); server.close(); await db.close(); process.exit(0); };
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       <h1 style="font-size:clamp(38px,4.6vw,58px);margin-bottom:36px">Complete your <em>reservation</em></h1>
       ${stepsHTML()}
       <div class="checkout"><div>${inner}</div>${summaryHTML()}</div>`;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   async function updateQuote() {
     try { await refreshQuote(); } catch (err) { toast(err.message); }
@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     layout(`
       <form id="f1" novalidate>
         <div class="panel">
-          <h3>Lead traveller</h3>
+          <h2 class="h3">Lead traveller</h2>
           ${user ? `<div class="notice">Signed in as <strong>${esc(user.email)}</strong>. This booking will appear in your account.</div>` : `<div class="notice">Already a member? <a class="link" href="account.html?next=checkout" style="font-size:11px">Sign in</a> to use your saved details.</div>`}
           <div class="form-row">
             <div class="field"><label for="c-first">First name</label><input id="c-first" autocomplete="given-name" value="${esc(tv.first)}" data-validate="required"><span class="error">Please enter your first name.</span></div>
@@ -112,12 +112,12 @@ document.addEventListener("DOMContentLoaded", async function () {
           <div class="field"><label for="c-req">Special requests <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
             <textarea id="c-req" maxlength="2000" placeholder="Dietary needs, celebrations, accessibility requirements…">${esc(tv.requests)}</textarea></div>
         </div>
-        <div class="panel">
-          <h3>Enhance your trip</h3>
+        ${item().kind === "Event" ? "" : `<div class="panel">
+          <h2 class="h3">Enhance your trip</h2>
           ${ADDONS.map((a) => `<label class="check" style="justify-content:space-between;border:1px solid var(--line);padding:16px 18px;margin-bottom:10px">
               <span style="display:flex;gap:12px"><input type="checkbox" value="${esc(a.id)}" ${state.addons.has(a.id) ? "checked" : ""}><span><strong style="font-weight:500">${esc(a.label)}</strong><br><span class="small muted">${esc(a.desc)}</span></span></span>
               <span class="price" style="font-size:20px;white-space:nowrap"><span class="amt">${money(a.flat || Math.round(item().subtotal * a.pct))}</span></span></label>`).join("")}
-        </div>
+        </div>`}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
           <a href="javascript:history.back()" class="link">← Back</a>
           <button class="btn btn-gold" type="submit">Continue to Payment <span class="arrow">→</span></button>
@@ -151,13 +151,13 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (!cfg.bankTransfer && state.method === "wire") state.method = "card";
     layout(`
       <form id="f2" novalidate>
-        ${it.depositAllowed ? `<div class="panel"><h3>Payment plan</h3>
+        ${it.depositAllowed ? `<div class="panel"><h2 class="h3">Payment plan</h2>
           <div class="pay-methods" style="grid-template-columns:1fr 1fr" role="group" aria-label="Payment plan">
             <button type="button" class="pay-method" data-plan="full" aria-pressed="${state.plan === "full"}"><b>Pay in full</b><span class="small muted" data-full></span></button>
             <button type="button" class="pay-method" data-plan="deposit" aria-pressed="${state.plan === "deposit"}"><b>Reserve with 20% deposit</b><span class="small muted" data-dep></span></button>
           </div></div>` : ""}
         <div class="panel">
-          <h3>Payment method</h3>
+          <h2 class="h3">Payment method</h2>
           <div class="pay-methods" role="group" aria-label="Payment method">
             <button type="button" class="pay-method" data-method="card" aria-pressed="${state.method !== "wire"}"><b>Card or wallet</b><span class="small muted">Visa, Mastercard, Amex, Apple Pay, Google Pay</span></button>
             ${cfg.bankTransfer ? `<button type="button" class="pay-method" data-method="wire" aria-pressed="${state.method === "wire"}"><b>Bank transfer</b><span class="small muted">Held for 72 hours</span></button>` : ""}
@@ -260,7 +260,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   }
   function showError(msg) {
     const n = document.createElement("div"); n.className = "notice error"; n.setAttribute("role", "alert"); n.textContent = msg;
-    $("#method-body").prepend(n); n.scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#method-body").prepend(n); n.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
   }
 
   async function pay() {
@@ -299,12 +299,22 @@ document.addEventListener("DOMContentLoaded", async function () {
     const rows = [["Account holder", k.accountName], ["Bank", k.bankName], ["Bank address", k.bankAddress], ["Account number", k.accountNumber],
       ["Routing / sort code", k.routingNumber], ["IBAN", k.iban], ["SWIFT / BIC", k.swift], ["Currency", k.currency], ["Payment reference", b.ref]].filter(([, v]) => v);
     return `<div class="panel bank-panel" style="text-align:left">
-      <h3 style="margin-bottom:6px">Bank transfer details</h3>
+      <h2 class="h3" style="margin-bottom:6px">Bank transfer details</h2>
       <p class="small muted" style="margin:0 0 16px">Please transfer <strong style="color:var(--gold-600)">${money(b.dueNow)}</strong> within 72 hours and quote <strong>${esc(b.ref)}</strong> as the payment reference.</p>
       <dl class="bank-rows">${rows.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd><span>${esc(v)}</span><button type="button" class="copy-btn" data-copy="${esc(v)}" aria-label="Copy ${esc(l)}">Copy</button></dd></div>`).join("")}</dl>
       ${k.instructions ? `<p class="small muted" style="margin:14px 0 0">${esc(k.instructions)}</p>` : ""}
       <p class="small muted" style="margin:14px 0 0">We will never send you new bank details by email. If anyone asks you to pay a different account, call us on +1 800 555 0199 first.</p>
     </div>`;
+  }
+
+  // Shown only once the payment is approved; the server leaves whatsappGroup empty otherwise.
+  function groupPanel(link) {
+    return `<div class="panel group-panel" style="text-align:left">
+      <div class="group-ic" aria-hidden="true">${PE.icon.wa}</div>
+      <div><h2 class="h3" style="margin:0 0 6px">Join the guest group on WhatsApp</h2>
+      <p class="small muted" style="margin:0 0 14px">Your payment is approved. Join our group for updates, meet-ups and on-the-day details. The link is also in your email and your account.</p>
+      <a class="btn btn-sm" href="${esc(link)}" target="_blank" rel="noopener">Join the group <span class="arrow">→</span></a>
+      <p class="small muted" style="margin:12px 0 0">This invite is for paying guests. Please don't share it.</p></div></div>`;
   }
 
   function confirmPage(b) {
@@ -314,12 +324,13 @@ document.addEventListener("DOMContentLoaded", async function () {
       ${stepsHTML()}
       <div class="confirm" style="padding:30px 0 20px">
         <div class="seal"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 21l7 7 14-15"/></svg></div>
-        <p class="eyebrow" style="justify-content:center">${wire ? "Reservation held" : jet ? "Charter requested · payment received" : "Booking confirmed"}</p>
+        <p class="eyebrow" style="justify-content:center">${wire ? (b.kind === "Event" ? "Tickets held" : "Reservation held") : jet ? "Charter requested · payment received" : b.kind === "Event" ? "Tickets confirmed" : "Booking confirmed"}</p>
         <h1 style="font-size:clamp(40px,5vw,66px)">Thank you, <em>${esc(b.traveller.first)}</em></h1>
         <p class="lead">${wire ? "Your reservation is held for 72 hours. The bank details below have also been sent to" : jet ? "Your charter manager is confirming the aircraft and crew now. Your itinerary has been sent to" : "Your reservation is confirmed and an itinerary has been sent to"} <strong>${esc(b.traveller.email)}</strong>.</p>
         <span class="label">Booking reference</span><br>
         <span class="ref">${esc(b.ref)}</span>
         ${b.bank ? bankPanel(b) : ""}
+        ${b.whatsappGroup ? groupPanel(b.whatsappGroup) : ""}
         <div class="panel" style="text-align:left">
           <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
             <img src="${esc(b.image)}" alt="" style="width:140px;aspect-ratio:4/3;object-fit:cover;border-radius:4px">
@@ -337,7 +348,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     root.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy"; }, 1600); } catch (e) { toast("Couldn't copy. Please select the text instead."); }
     }));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   step1();

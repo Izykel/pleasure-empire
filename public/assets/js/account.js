@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", async function () {
   const next = qs.get("next");
   let tab = "upcoming";
   const d10 = (s) => String(s || "").slice(0, 10);
+  // A confirmed booking with money still to pay (not the first payment, which checkout handles).
+  const owing = (b) => b.paid > 0 && b.paid < b.total && !["Cancelled", "Awaiting payment"].includes(b.status);
 
   function signIn() {
     root.innerHTML = `
@@ -58,7 +60,10 @@ document.addEventListener("DOMContentLoaded", async function () {
         </div>
         <div class="bi-side">
           <div class="price"><small>Total</small><span class="amt">${money(b.total)}</span></div>
-          <div style="display:flex;gap:8px">
+          ${owing(b) ? `<p class="small" style="margin:0 0 10px;text-align:right">Balance <strong style="font-weight:500;color:var(--gold-600)">${money(b.total - b.paid)}</strong>${b.balanceDueDate ? ` due ${fmtDate(d10(b.balanceDueDate))}` : ""}</p>` : ""}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            ${b.canPayBalance ? `<button class="btn btn-gold btn-sm" data-pay="${esc(b.ref)}">Pay balance</button>` : ""}
+            ${b.whatsappGroup ? `<a class="btn btn-ghost btn-sm" href="${esc(b.whatsappGroup)}" target="_blank" rel="noopener">WhatsApp group</a>` : ""}
             <button class="btn btn-ghost btn-sm" data-view="${esc(b.ref)}">Details</button>
             ${b.cancel.allowed ? `<button class="btn btn-ghost btn-sm" data-cancel="${esc(b.ref)}">Cancel</button>` : ""}
           </div>
@@ -82,11 +87,11 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     const tabs = [["upcoming", "Upcoming", upcoming.length], ["past", "Past & Cancelled", past.length], ["profile", "Profile", ""], ["privileges", "Privileges", ""]];
     let body = "";
-    if (tab === "upcoming") body = upcoming.length ? upcoming.map(bookingCard).join("") : `<div class="empty"><h3>No upcoming journeys</h3><p>When you book, your reservations will appear here.</p><a class="btn btn-gold" href="vacations.html">Plan a Journey <span class="arrow">→</span></a></div>`;
+    if (tab === "upcoming") body = upcoming.length ? upcoming.map(bookingCard).join("") : `<div class="empty"><h2 class="h3">No upcoming journeys</h2><p>When you book, your reservations will appear here.</p><a class="btn btn-gold" href="vacations.html">Plan a Journey <span class="arrow">→</span></a></div>`;
     if (tab === "past") body = past.length ? past.map(bookingCard).join("") : `<div class="empty">No past or cancelled bookings yet.</div>`;
     if (tab === "profile") body = `
       <form class="panel" id="profile" novalidate>
-        <h3>Personal details</h3>
+        <h2 class="h3">Personal details</h2>
         <div class="form-row">
           <div class="field"><label for="pf-first">First name</label><input id="pf-first" value="${esc(user.first)}" data-validate="required"><span class="error">Required.</span></div>
           <div class="field"><label for="pf-last">Last name</label><input id="pf-last" value="${esc(user.last)}" data-validate="required"><span class="error">Required.</span></div>
@@ -95,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async function () {
           <div class="field"><label for="pf-email">Email</label><input id="pf-email" type="email" value="${esc(user.email)}" disabled></div>
           <div class="field"><label for="pf-phone">Phone</label><input id="pf-phone" type="tel" value="${esc(user.phone || "")}"></div>
         </div>
-        <h3 style="margin-top:20px">Travel preferences</h3>
+        <h2 class="h3" style="margin-top:20px">Travel preferences</h2>
         <div class="form-row">
           <div class="field"><label for="pf-seat">Seat preference</label><select id="pf-seat">${["No preference", "Window", "Aisle"].map((o) => `<option ${prefs.seat === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
           <div class="field"><label for="pf-diet">Dietary requirements</label><select id="pf-diet">${["None", "Vegetarian", "Vegan", "Gluten-free", "Halal", "Kosher"].map((o) => `<option ${prefs.diet === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
@@ -111,10 +116,10 @@ document.addEventListener("DOMContentLoaded", async function () {
         <p class="small" style="color:var(--green-200);margin:0">${nextT ? `${money(nextT[1] - spend)} more to reach ${nextT[0]}` : "You've reached our highest tier."}</p>
       </div>
       <div class="grid grid-2" style="margin-top:24px">
-        <div class="feature"><h4>Emerald</h4><p>Breakfast and a $100 credit at partner hotels, plus a dedicated travel designer.</p></div>
-        <div class="feature"><h4>Sovereign</h4><p>Guaranteed upgrades, airport meet-and-greet and 4-hour jet call-out.</p></div>
-        <div class="feature"><h4>Imperial</h4><p>A private aviation account, 2% back on every booking and invitation-only events.</p></div>
-        <div class="feature"><h4>Always</h4><p>24/7 concierge and free changes up to 60 days before departure.</p></div>
+        <div class="feature"><h3>Emerald</h3><p>Breakfast and a $100 credit at partner hotels, plus a dedicated travel designer.</p></div>
+        <div class="feature"><h3>Sovereign</h3><p>Guaranteed upgrades, airport meet-and-greet and 4-hour jet call-out.</p></div>
+        <div class="feature"><h3>Imperial</h3><p>A private aviation account, 2% back on every booking and invitation-only events.</p></div>
+        <div class="feature"><h3>Always</h3><p>24/7 concierge and free changes up to 60 days before departure.</p></div>
       </div>`;
 
     root.innerHTML = `
@@ -144,7 +149,25 @@ document.addEventListener("DOMContentLoaded", async function () {
         Object.assign(user, r.user); toast("Your profile has been saved."); dashboard(user);
       } catch (err) { toast(err.message); }
     });
+    const payBalance = (b) => {
+      closeModal();
+      const m = openModal(`<div class="m-body" style="grid-column:1/-1;max-width:560px">
+        <p class="eyebrow">Pay balance · ${esc(b.ref)}</p><h3 style="font-size:32px">Pay ${money(b.total - b.paid)} now?</h3>
+        <p class="muted">This settles your booking for ${esc(b.title)} in full. ${PE_PAY.stripe ? "You'll pay on Stripe's secure page and come straight back here." : `Demo mode: no real money moves, and the payment is recorded against ${b.cardLast4 ? `${esc(b.cardBrand)} •••• ${esc(b.cardLast4)}` : "your card"}.`} You'll get a receipt by email.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><button class="btn btn-gold" data-confirm>Pay ${money(b.total - b.paid)}</button><button class="btn btn-ghost" data-modal-close>Not now</button></div></div>`, { label: "Pay balance" });
+      $(".modal-dialog", m).style.gridTemplateColumns = "1fr"; $(".modal-dialog", m).style.width = "min(600px,100%)";
+      $("[data-confirm]", m).addEventListener("click", async (ev) => {
+        ev.target.disabled = true;
+        try {
+          const r = await api(`/api/me/bookings/${encodeURIComponent(b.ref)}/pay-balance`, { method: "POST", body: {} });
+          if (r.url) { location.href = r.url; return; }
+          closeModal(); toast(`Thank you. ${b.ref} is paid in full and your receipt is on its way.`); dashboard(user);
+        } catch (err) { toast(err.message); ev.target.disabled = false; }
+      });
+    };
     root.onclick = async (e) => {
+      const pay = e.target.closest("[data-pay]");
+      if (pay && !pay.closest(".modal")) return payBalance(all.find((x) => x.ref === pay.dataset.pay));
       const v = e.target.closest("[data-view]"), c = e.target.closest("[data-cancel]");
       if (v) {
         const b = all.find((x) => x.ref === v.dataset.view);
@@ -156,11 +179,21 @@ document.addEventListener("DOMContentLoaded", async function () {
           ${b.refunded ? `<li style="color:var(--ink-soft);border-color:var(--line)"><span>Refunded</span><span style="color:var(--ink)">${money(b.refunded)}</span></li>` : ""}
           ${b.balanceDueDate && b.paid < b.total && b.status !== "Cancelled" ? `<li style="color:var(--ink-soft);border-color:var(--line)"><span>Balance due</span><span style="color:var(--ink)">${money(b.total - b.paid)} by ${fmtDate(d10(b.balanceDueDate))}</span></li>` : ""}</ul>
           ${b.bank ? `<div class="panel" style="padding:18px 20px;margin:18px 0"><p class="label" style="margin:0 0 8px">Bank transfer details</p>
-            <p class="small" style="margin:0 0 10px">Please transfer ${money(b.dueNow)} quoting <strong>${esc(b.ref)}</strong>.</p>
+            <p class="small" style="margin:0 0 10px">Please transfer ${money(b.transferAmount)} quoting <strong>${esc(b.ref)}</strong>.</p>
             <dl class="bank-rows">${[["Account holder", b.bank.accountName], ["Bank", b.bank.bankName], ["Bank address", b.bank.bankAddress], ["Account number", b.bank.accountNumber], ["Routing / sort code", b.bank.routingNumber], ["IBAN", b.bank.iban], ["SWIFT / BIC", b.bank.swift], ["Currency", b.bank.currency]].filter(([, x]) => x).map(([l, x]) => `<div><dt>${esc(l)}</dt><dd><span>${esc(x)}</span></dd></div>`).join("")}</dl>
             ${b.bank.instructions ? `<p class="small muted" style="margin:10px 0 0">${esc(b.bank.instructions)}</p>` : ""}</div>` : ""}
+          ${b.whatsappGroup ? `<div class="panel group-panel" style="padding:18px 20px;margin:18px 0"><div class="group-ic" aria-hidden="true">${PE.icon.wa}</div>
+            <div><p class="label" style="margin:0 0 6px">Guest group on WhatsApp</p><p class="small" style="margin:0 0 12px">Updates, meet-ups and on-the-day details for paying guests.</p>
+            <a class="btn btn-sm" href="${esc(b.whatsappGroup)}" target="_blank" rel="noopener">Join the group <span class="arrow">→</span></a></div></div>` : ""}
+          ${b.receipts.length ? `<p class="label" style="margin:22px 0 6px">Payments and receipts</p>
+            <ul class="line-items" style="color:var(--ink)">${b.receipts.map((r) => `<li style="color:var(--ink-soft);border-color:var(--line)">
+              <span>${fmtDate(r.date)} · ${esc(r.method)}<br><a class="link" style="font-size:11px" href="/api/me/receipts/${esc(r.no)}" target="_blank" rel="noopener">Receipt ${esc(r.no)}</a></span>
+              <span style="color:var(--ink)">${money(r.kind === "refund" ? -r.amount : r.amount)}</span></li>`).join("")}</ul>` : ""}
           ${!b.cancel.allowed && b.cancel.reason && b.status !== "Cancelled" ? `<p class="small muted">${esc(b.cancel.reason)}</p>` : ""}
+          ${b.canPayBalance ? `<button class="btn btn-gold btn-block" data-pay="${esc(b.ref)}" style="margin-bottom:10px">Pay balance of ${money(b.total - b.paid)}</button>` : ""}
           <a class="btn btn-block" href="contact.html">Contact my travel designer</a></div>`, { label: "Booking details" });
+        const inModal = $(".modal [data-pay]");
+        if (inModal) inModal.addEventListener("click", () => payBalance(b));
       }
       if (c) {
         const b = all.find((x) => x.ref === c.dataset.cancel);
@@ -178,6 +211,13 @@ document.addEventListener("DOMContentLoaded", async function () {
     };
   }
 
+  const PE_PAY = await api("/api/config").then((c) => ({ stripe: Boolean(c.stripePublishableKey) })).catch(() => ({ stripe: false }));
   const user = await currentUser();
+  // Back from Stripe Checkout after paying a balance: record it straight away, then tidy the address bar.
+  if (user && qs.get("paid") && qs.get("session")) {
+    try { const r = await api("/api/me/balance-return", { method: "POST", body: { session: qs.get("session") } }); toast(r.paid ? `Thank you. ${r.ref} is paid in full and your receipt is on its way.` : "Your payment is processing. We'll email your receipt once it clears."); }
+    catch (err) { toast(err.message); }
+    history.replaceState(null, "", "account.html");
+  }
   user ? dashboard(user) : signIn();
 });
